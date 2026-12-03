@@ -1291,9 +1291,6 @@ export default {
       case "0 * * * *": // every hour on the hour: each user's own window and interval decide the slots
         ctx.waitUntil(sendReminders(env));
         break;
-      case "5 17 * * 0": // 00:05 VN Monday: nothing to build — recaps are computed on read — only settle
-        ctx.waitUntil(settleAll(env));
-        break;
       default:
         // An unknown cron still settles: it is the one operation that must not be skipped.
         ctx.waitUntil(settleAll(env));
