@@ -1,0 +1,35 @@
+{
+  "name": "nang-nhe",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-30",
+  "workers_dev": false,
+  "assets": {
+    "directory": "public",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // `bun run db:create` prints the id; put it here. Creating the database is a one-time, hand-run step so
+  // it lands in the deploying account and near its users, not in CI's default region.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nang-nhe",
+      "database_id": "e56a29cd-404e-48b4-8225-63639f943715"
+    }
+  ],
+  "triggers": {
+    // UTC. Every entry names the Vietnam time it stands for.
+    "crons": [
+      "0 * * * *",    // hourly: reminders on each user's own window and interval
+      "0 14 * * *",   // 21:00 VN: reaction digest
+      "59 16 * * *",  // 23:59 VN: settle the day, purge 30-day-old deletes
+      "5 17 * * 0"    // 00:05 VN Monday: settle again (recaps are computed on read)
+    ]
+  },
+  "routes": [
+    {
+      "pattern": "nang-nhe.frostbun.com",
+      "custom_domain": true
+    }
+  ]
+}

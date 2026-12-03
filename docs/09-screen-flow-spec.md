@@ -1,0 +1,183 @@
+# 09 — Screen & Flow Spec
+
+| | |
+|---|---|
+| **Phiên bản** | v1.0 |
+| **Cập nhật** | 2026-12-02 |
+| **Nguyên tắc** | Mỗi màn hình phải định nghĩa đủ 4 trạng thái: **loading / empty / error / offline** |
+
+---
+
+## 1. Sơ đồ điều hướng
+
+```
+[Login]
+   │ đăng nhập Google
+   ▼
+[Onboarding: SOLO / INVITED]
+   │ pair thành công
+   ▼
+┌──────────────────────────────────────┐
+│  TAB BAR: [Nhà] [Streak] [Recap] [Tôi] │
+└──────────────────────────────────────┘
+   │
+   ├── Nhà ──► [Quick Log sheet] ──► [Chi tiết log / Sửa]
+   │        └► [Log của tôi]
+   ├── Streak
+   ├── Recap ──► [Share card sheet]
+   └── Tôi ──► [Cài đặt]
+                 ├─ Nhắc nhở
+                 ├─ Quyền riêng tư
+                 ├─ Huỷ ghép đôi
+                 └─ Xoá tài khoản / Xoá dữ liệu
+```
+
+---
+
+## 2. Chi tiết màn hình
+
+### S0 — Login
+
+| Thành phần | Ghi chú |
+|---|---|
+| Logo + tagline (tone bựa) | Ví dụ: *"Chuyện nhỏ, nhưng đáng ghi lại."* |
+| Nút "Tiếp tục với Google" | Bắt buộc |
+| Link "Chính sách riêng tư" | Bắt buộc (NĐ13) |
+
+**Trạng thái:** loading khi redirect OAuth · error khi OAuth thất bại (nút thử lại).
+
+---
+
+### S1 — Onboarding (SOLO / INVITED)
+
+| Trạng thái | Nội dung |
+|---|---|
+| **SOLO** | Giải thích 1 câu + nút "Mời người ấy" + "Dùng một mình trước" |
+| **INVITED** | Link mời + nút Sao chép + "Gửi lại" + "Huỷ" |
+| **Đã pair** | "Đã ghép đôi với <tên> 🎉" → CTA vào Nhà |
+
+- Không chặn người dùng log khi đang SOLO.
+- Hiển thị rõ: *"Log riêng tư không tính streak"* ngay từ đầu.
+
+---
+
+### S2 — Nhà (Timeline)
+
+```
+┌──────────────────────────────┐
+│  Hôm nay · Streak 🔥 12       │  ← header gọn
+├──────────────────────────────┤
+│  [ Đại ]      [ Tiểu ]        │  ← 2 nút lớn, ≥56px
+├──────────────────────────────┤
+│  ● Bạn · 08:12 · 💩 4         │
+│    🔥😂                        │
+│  ● Người ấy · 07:40           │
+│    👍                          │
+│  ● Bạn · 23:58 (riêng tư)     │
+└──────────────────────────────┘
+```
+
+| Trạng thái | Hành vi |
+|---|---|
+| Empty (chưa có log) | Minh hoạ + "Log lần đầu" |
+| Loading | Skeleton 3 dòng |
+| Offline | Banner "Đang ngoại tuyến — log sẽ đồng bộ sau" |
+| Lỗi tải | "Không tải được" + Thử lại |
+
+**Quy tắc hiển thị:**
+- Log private có icon khoá, không hiện với partner.
+- Nhóm theo ngày, có divider "Hôm nay / Hôm qua / dd/MM".
+- Pull-to-refresh; realtime subscription.
+
+---
+
+### S3 — Quick Log (bottom sheet)
+
+| Bước | Nội dung |
+|---|---|
+| 1 | Chọn Đại / Tiểu (đã có ở S2 → sheet chỉ hiện nếu cần chi tiết) |
+| 2 | (Tuỳ chọn) Bristol (chỉ Đại) · Màu (theo loại) · Gấp · Đau · Note |
+| 3 | Toggle "Chỉ mình tôi thấy" + cảnh báo không tính streak |
+| 4 | "Xong" → đóng sheet, timeline cập nhật |
+
+**Ràng buộc:** mở sheet ≤ 200ms; đóng bằng swipe; không mất dữ liệu đã nhập.
+
+---
+
+### S4 — Chi tiết / Sửa log
+
+- Hiển thị đầy đủ field + thời gian (read-only).
+- Nút Sửa / Xoá chỉ với chủ sở hữu.
+- Partner xem: không có nút sửa/xoá.
+- Xoá → dialog xác nhận, nêu rõ ảnh hưởng streak.
+
+---
+
+### S5 — Streak
+
+| Thành phần | Ghi chú |
+|---|---|
+| Số streak lớn | Kèm trạng thái hôm nay: "Đã đủ" / "Chờ người ấy" |
+| 7 ngày gần nhất | Chấm đầy/trống theo ngày |
+| Giải thích rule | 1 dòng: "Cả hai cùng log trong ngày = +1" |
+
+**Trạng thái:** chưa pair → "Ghép đôi để bắt đầu streak".
+
+---
+
+### S6 — Recap
+
+| Thành phần | Ghi chú |
+|---|---|
+| Tuần (T2–CN) | Chọn tuần trước |
+| 3 chỉ số | Số ngày cùng log · so sánh · câu đùa |
+| Nút "Chia sẻ" | Mở share sheet |
+
+**Trạng thái:** < 3 ngày dữ liệu → "Chưa đủ dữ liệu".
+
+---
+
+### S7 — Cài đặt
+
+| Mục | Nội dung |
+|---|---|
+| Nhắc nhở | Bật/tắt · khung giờ · tần suất |
+| Quyền riêng tư | Giải thích dữ liệu, link chính sách |
+| Huỷ ghép đôi | Confirm 2 bước, mô tả hậu quả |
+| Xoá toàn bộ log | Confirm, nêu rõ không hoàn tác |
+| Xoá tài khoản | Confirm 2 bước + nhập chữ "XOÁ" |
+| Đăng xuất | |
+
+---
+
+### S8 — Share card sheet
+
+- Preview ảnh card.
+- Nút "Lưu ảnh" / "Chia sẻ".
+- Ghi chú: *"Card không chứa tên hay dữ liệu chi tiết của hai bạn."*
+
+---
+
+## 3. Microcopy quan trọng (tone: bựa nhưng không thô)
+
+| Ngữ cảnh | Copy đề xuất |
+|---|---|
+| Log xong | "Đã ghi. Vinh quang." |
+| Partner react | "Người ấy vừa thả 💩 vào log của bạn" |
+| Streak tăng | "12 ngày rồi. Hai bạn đang rất 'đều'." |
+| Mất streak | "Streak về 0. Không sao, làm lại." |
+| Private | "Riêng tư thì không tính streak nhé." |
+| Recap chưa đủ | "Tuần này hơi ít dữ liệu để khoe." |
+| Empty | "Chưa có gì ở đây. Bắt đầu bằng lần đầu tiên?" |
+
+> **Cấm dùng** từ ngữ về máu, đau, bệnh — kể cả trong câu đùa (Constitution).
+
+---
+
+## 4. Checklist UI trước khi dev nhận
+
+- [ ] Mỗi màn hình có đủ 4 trạng thái
+- [ ] Không màn hình nào bắt buộc > 3 tap để log
+- [ ] Mọi hành động phá huỷ có confirm
+- [ ] Tap target ≥ 44px
+- [ ] Text tiếng Việt có dấu đầy đủ, không hard-code trong component

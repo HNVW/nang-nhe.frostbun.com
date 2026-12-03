@@ -1,0 +1,1678 @@
+<!doctype html>
+<html lang="vi" data-scheme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Nặng Nhẹ — nhật ký chuyện nhỏ của hai người. Vui, riêng tư, có cấu trúc.">
+<meta name="theme-color" content="#f9f6f2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nặng Nhẹ">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="preload" href="/fonts/publicsans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/publicsans-vi.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css">
+<title>Nặng Nhẹ</title>
+<script>
+  // Runs before first paint: the colour scheme from the last visit, so it never flashes wrong.
+  (function () {
+    var paper = { paper: "#f9f6f2", newsprint: "#f1f4f6", moss: "#f2f6ee", porcelain: "#f7f6fa", midnight: "#101419", ink: "#120f0c", plum: "#150f15", forest: "#0e130f" };
+    var scheme = localStorage.getItem("scheme") || "paper";
+    if (!paper[scheme]) scheme = "paper";
+    document.documentElement.dataset.scheme = scheme;
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = paper[scheme];
+  })();
+</script>
+</head>
+<body>
+<nav class="top" aria-label="Nặng Nhẹ">
+  <a class="brand" href="/" id="home-link">Nặng Nhẹ</a>
+  <div class="nav-actions">
+    <button type="button" class="avatar-btn" id="nav-me" aria-label="Tôi" data-aria="nav.me">
+      <span class="avatar" id="nav-avatar"></span>
+    </button>
+  </div>
+</nav>
+
+<main id="app" class="wrap" aria-live="polite"></main>
+
+<nav class="tabbar" id="tabbar" aria-label="Điều hướng chính" data-aria="nav.main" hidden>
+  <button type="button" data-tab="home" aria-label="Nhà">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>
+    <span data-copy="nav.home"></span>
+  </button>
+  <button type="button" data-tab="streak" aria-label="Streak">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3c1 3.2 4.8 4.6 4.8 9a4.8 4.8 0 1 1-9.6 0c0-2 .9-3.2 2-4.4.2 1.6.9 2.4 1.8 2.9C11.4 8.4 11 5.6 12 3Z"/></svg>
+    <span data-copy="nav.streak"></span>
+  </button>
+  <button type="button" data-tab="recap" aria-label="Recap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 14h3M8 17h6"/></svg>
+    <span data-copy="nav.recap"></span>
+  </button>
+  <button type="button" data-tab="me" aria-label="Tôi">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.4 3.4-5 7-5s6.2 1.6 7 5"/></svg>
+    <span data-copy="nav.me"></span>
+  </button>
+</nav>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<!-- Log detail / edit -->
+<dialog id="event-dialog" aria-labelledby="event-title">
+  <form id="event-form" method="dialog">
+    <div class="dialog-head">
+      <h2 id="event-title" data-copy="log.detail"></h2>
+      <button type="button" class="btn btn-quiet" data-close="event-dialog" data-copy="common.close"></button>
+    </div>
+    <div class="dialog-body" id="event-body"></div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-danger" id="event-delete" data-copy="log.delete" hidden></button>
+      <button type="submit" class="btn btn-primary" id="event-save" data-copy="common.save"></button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Share card -->
+<dialog id="share-dialog" aria-labelledby="share-title">
+  <div class="dialog-head">
+    <h2 id="share-title" data-copy="recap.share"></h2>
+    <button type="button" class="btn btn-quiet" data-close="share-dialog" data-copy="common.close"></button>
+  </div>
+  <div class="dialog-body">
+    <div id="share-preview"></div>
+    <p class="muted" data-copy="recap.cardHint"></p>
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="btn" id="share-save" data-copy="recap.save"></button>
+    <button type="button" class="btn btn-primary" id="share-now" data-copy="recap.shareNow"></button>
+  </div>
+</dialog>
+
+<!-- One confirmation dialog, filled per action -->
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <form id="confirm-form" method="dialog">
+    <div class="dialog-head">
+      <h2 id="confirm-title"></h2>
+      <button type="button" class="btn btn-quiet" data-close="confirm-dialog" data-copy="common.close"></button>
+    </div>
+    <div class="dialog-body">
+      <p id="confirm-body"></p>
+      <label id="confirm-word-wrap" hidden><span id="confirm-word-label"></span>
+        <input name="word" autocomplete="off" autocapitalize="characters">
+        <span class="error" id="confirm-word-error" hidden></span>
+      </label>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn" data-close="confirm-dialog" data-copy="common.cancel"></button>
+      <button type="submit" class="btn btn-danger" id="confirm-ok">Xoá</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+import { COLORS, EMOJIS, ERROR_KEYS, SCHEMES, t } from "/i18n.js";
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const app = $("#app");
+const VN_MS = 7 * 3600_000;
+
+/* ---------- scheme ---------- */
+
+let scheme = localStorage.getItem("scheme") || "paper";
+if (!SCHEMES.some((s) => s.id === scheme)) scheme = SCHEMES[0].id;
+const PAPER_HEX = { paper: "#f9f6f2", newsprint: "#f1f4f6", moss: "#f2f6ee", porcelain: "#f7f6fa", midnight: "#101419", ink: "#120f0c", plum: "#150f15", forest: "#0e130f" };
+
+function applyScheme(id, persist = true) {
+  scheme = SCHEMES.some((s) => s.id === id) ? id : SCHEMES[0].id;
+  document.documentElement.dataset.scheme = scheme;
+  $('meta[name="theme-color"]').content = PAPER_HEX[scheme];
+  if (persist) localStorage.setItem("scheme", scheme);
+}
+
+/* ---------- time ---------- */
+
+const vnDate = (iso) => new Date(Date.parse(iso) + VN_MS).toISOString().slice(0, 10);
+const todayVn = () => vnDate(new Date().toISOString());
+const addDays = (date, n) => new Date(Date.parse(date + "T00:00:00Z") + n * 86_400_000).toISOString().slice(0, 10);
+const timeVn = (iso) => new Date(Date.parse(iso) + VN_MS).toISOString().slice(11, 16);
+const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+const weekdayOf = (date) => WEEKDAYS[new Date(date + "T00:00:00Z").getUTCDay()];
+const dateLabel = (date) => {
+  const today = todayVn();
+  if (date === today) return t("home.today");
+  if (date === addDays(today, -1)) return t("home.yesterday");
+  const [, m, d] = date.split("-");
+  return `${d}/${m}`;
+};
+const shortDate = (date) => {
+  const [, m, d] = date.split("-");
+  return `${d}/${m}`;
+};
+const fullDateVn = (date) => {
+  const [, m, d] = date.split("-");
+  return `${weekdayOf(date)}, ${d}/${m}`;
+};
+
+/* ---------- api ---------- */
+
+let me = null;
+let settings = null;
+let couple = null;
+let view = "home";
+let scope = "all";
+let events = [];
+let nextCursor = null;
+let streak = null;
+let recap = null;
+let recapWeek = null;
+let reactOpen = null;
+// A deep-linked log stays marked across the repaints that follow boot (queue flush, first poll).
+let flashId = null;
+let privateNext = false;
+let busy = false;
+let booted = false;
+
+class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function api(path, opts = {}) {
+  let res;
+  try {
+    res = await fetch(path, {
+      headers: opts.body instanceof FormData ? {} : { "content-type": "application/json" },
+      ...opts,
+    });
+  } catch {
+    throw new ApiError("network", 0);
+  }
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError((data && data.error) || res.statusText, res.status);
+  return data;
+}
+
+function errorText(err) {
+  if (err instanceof ApiError && err.status === 0) return t("error.network");
+  const message = err?.message ?? String(err);
+  const key = ERROR_KEYS[message];
+  if (key) return t(key);
+  const prefixed = Object.keys(ERROR_KEYS).find((k) => message.startsWith(k));
+  if (prefixed) return t(ERROR_KEYS[prefixed]);
+  return t("error.generic", { error: message });
+}
+
+function toast(text) {
+  const el = $("#toast");
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { el.hidden = true; }, 2600);
+}
+
+function fail(err) {
+  if (err instanceof ApiError && err.status === 401) return renderSession();
+  toast(errorText(err));
+}
+
+function analytics(name, props) {
+  api("/api/analytics", { method: "POST", body: JSON.stringify({ name, props }) }).catch(() => {});
+}
+
+/* ---------- offline queue ---------- */
+
+// A log made with no connection is the normal case (a bathroom with weak signal), so it lives here until
+// the server has it. `clientId` makes the retry idempotent: the same queued log can only land once.
+const QUEUE_KEY = "nangnhe.queue";
+
+function readQueue() {
+  try {
+    const q = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
+    return Array.isArray(q) ? q.filter((e) => e && typeof e.clientId === "string") : [];
+  } catch { return []; }
+}
+const writeQueue = (q) => localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+
+function queueLog(type, visibility) {
+  const q = readQueue();
+  const item = { clientId: crypto.randomUUID(), type, visibility, loggedAt: new Date().toISOString() };
+  q.push(item);
+  writeQueue(q);
+  return item;
+}
+
+async function flushQueue() {
+  const q = readQueue();
+  if (!q.length || !navigator.onLine) return;
+  const left = [];
+  for (const item of q) {
+    try {
+      await api("/api/events", { method: "POST", body: JSON.stringify(item) });
+    } catch (err) {
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) continue; // not worth keeping
+      left.push(item);
+    }
+  }
+  writeQueue(left);
+}
+
+/* ---------- logging ---------- */
+
+async function log(type) {
+  if (busy) return;
+  busy = true;
+  const visibility = privateNext ? "private" : "shared";
+  const btn = $(`[data-log="${type}"]`);
+  btn?.classList.add("is-pressed");
+  try {
+    // Shared is the default (Q22), so a private choice applies to this one log and the switch goes back.
+    const resetPrivate = () => {
+      privateNext = false;
+      const box = $("#private-next");
+      if (box) box.checked = false;
+      for (const b of $$("[data-log]")) b.classList.remove("is-private");
+    };
+    // Offline: queue and render from the queue. Online: send, then place the server's row at the top.
+    if (!navigator.onLine) {
+      queueLog(type, visibility);
+      toast(visibility === "private" ? t("home.toastPrivate") : t("home.toast"));
+      resetPrivate();
+      paintTimeline();
+      return;
+    }
+    const { event, duplicate } = await api("/api/events", {
+      method: "POST",
+      body: JSON.stringify({ type, visibility }),
+    });
+    toast(visibility === "private" ? t("home.toastPrivate") : t("home.toast"));
+    resetPrivate();
+    if (!duplicate && event) {
+      events = [event, ...events];
+      paintTimeline();
+    }
+    refreshAfterLog();
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 0) {
+      queueLog(type, visibility);
+      toast(t("home.offline"));
+      await refreshTimeline().catch(() => paintTimeline());
+    } else fail(err);
+  } finally {
+    busy = false;
+    btn?.classList.remove("is-pressed");
+  }
+}
+
+let refreshTimer = null;
+function refreshAfterLog() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => { refreshTimeline(true).catch(() => {}); }, 600);
+}
+
+/* ---------- push ---------- */
+
+const b64uToBytes = (s) => {
+  const pad = s.replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(pad + "=".repeat((4 - (pad.length % 4)) % 4)), (c) => c.charCodeAt(0));
+};
+
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+async function pushState() {
+  if (!pushSupported()) return "unsupported";
+  if (Notification.permission === "denied") return "blocked";
+  const reg = await navigator.serviceWorker.ready.catch(() => null);
+  if (!reg) return "unsupported";
+  const sub = await reg.pushManager.getSubscription();
+  return sub ? "on" : "off";
+}
+
+async function enablePush() {
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") return false;
+  const { publicKey } = await api("/api/push/key");
+  if (!publicKey) throw new ApiError("push not configured", 409);
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(publicKey) });
+  await api("/api/push/subscribe", { method: "POST", body: JSON.stringify(sub.toJSON()) });
+  return true;
+}
+
+async function disablePush() {
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (!sub) return;
+  await api("/api/push/subscribe", { method: "DELETE", body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+  await sub.unsubscribe();
+}
+
+async function togglePush() {
+  const state = await pushState().catch(() => "unsupported");
+  if (state === "unsupported") return toast(t("me.pushUnsupported"));
+  if (state === "blocked") return toast(t("me.pushBlocked"));
+  try {
+    if (state === "on") await disablePush();
+    else if (!(await enablePush())) return;
+    render();
+  } catch (err) { fail(err); }
+}
+
+/* ---------- chrome ---------- */
+
+function paintStaticCopy() {
+  for (const el of $$("[data-copy]")) el.textContent = t(el.dataset.copy);
+  for (const el of $$("[data-aria]")) el.setAttribute("aria-label", t(el.dataset.aria));
+}
+
+function setChrome() {
+  $("#nav-me").title = me?.name || t("nav.me");
+  $("#nav-avatar").dataset.initial = (me?.name || "?").trim().charAt(0);
+  const tabs = $("#tabbar");
+  tabs.hidden = !booted || !me?.consent || Boolean(me?.deleted) || view === "consent";
+  for (const b of $$("[data-tab]", tabs)) {
+    if (b.dataset.tab === view) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
+}
+
+function setView(next, { push = true } = {}) {
+  view = next;
+  if (push) {
+    const path = next === "home" ? "/" : `/#${next}`;
+    history.replaceState(null, "", path);
+  }
+  render();
+}
+
+function viewFromHash() {
+  const h = location.hash.slice(1);
+  return ["home", "streak", "recap", "me"].includes(h) ? h : "home";
+}
+
+/* ---------- render ---------- */
+
+async function render() {
+  if (!booted) return;
+  setChrome();
+  if (me?.deleted) return viewDeleted();
+  if (!me?.consent) return viewConsent();
+  if (view === "streak") return viewStreak();
+  if (view === "recap") return viewRecap();
+  if (view === "me") return viewMe();
+  return viewHome();
+}
+
+function viewSession() {
+  app.innerHTML = `<p class="empty">${esc(t("error.session"))}</p>
+    <p class="empty" style="padding-top:0"><a class="btn" href="/cdn-cgi/access/login?redirect_url=${encodeURIComponent(location.href)}">Đăng nhập lại</a></p>`;
+}
+
+const viewDeleted = () => {
+  app.innerHTML = `<div class="card stack" style="margin-top:var(--sp-6)">
+    <h1>${esc(t("me.deletedTitle"))}</h1>
+    <p class="muted">${esc(t("me.deletedBody"))}</p>
+    <a class="btn" href="/cdn-cgi/access/logout">${esc(t("me.logout"))}</a>
+  </div>`;
+};
+
+function viewConsent() {
+  app.innerHTML = `<div class="stack" style="margin-top:var(--sp-4)">
+    <div class="stack">
+      <h1>${esc(t("consent.title"))}</h1>
+      <p class="muted">${esc(t("brand.tagline"))}</p>
+    </div>
+    <div class="card stack">
+      <p>${esc(t("consent.p1"))}</p>
+      <p>${esc(t("consent.p2"))}</p>
+      <p>${esc(t("consent.p3"))}</p>
+      <p>${esc(t("consent.p4"))}</p>
+      <label class="switch" style="grid-template-columns:auto 1fr; align-items:center">
+        <input type="checkbox" id="consent-check">
+        <span class="switch-track" aria-hidden="true"></span>
+        <span style="font-weight:500">${esc(t("consent.check"))}</span>
+      </label>
+      <p class="error" id="consent-error" hidden>${esc(t("consent.must"))}</p>
+      <button type="button" class="btn btn-primary btn-block" id="consent-go">${esc(t("consent.cta"))}</button>
+      <a class="link" href="/privacy" id="privacy-link" style="justify-self:start">${esc(t("consent.privacy"))}</a>
+    </div>
+  </div>`;
+
+  $("#privacy-link").onclick = (e) => { e.preventDefault(); viewPrivacy(); };
+  $("#consent-go").onclick = async () => {
+    if (!$("#consent-check").checked) {
+      $("#consent-error").hidden = false;
+      return;
+    }
+    const btn = $("#consent-go");
+    btn.disabled = true;
+    try {
+      me = await api("/api/consent", { method: "POST", body: JSON.stringify({ version: me.currentConsentVersion }) });
+      await loadState();
+      setChrome();
+      await render();
+    } catch (err) {
+      btn.disabled = false;
+      fail(err);
+    }
+  };
+}
+
+function viewPrivacy() {
+  app.innerHTML = `<div class="stack">
+    <div class="row-between">
+      <h1>${esc(t("privacy.title"))}</h1>
+      <button type="button" class="btn" id="privacy-back">${esc(t("privacy.back"))}</button>
+    </div>
+    <div class="card stack">
+      <p>${esc(t("privacy.p1"))}</p>
+      <p>${esc(t("privacy.p2"))}</p>
+      <p>${esc(t("privacy.p3"))}</p>
+      <p>${esc(t("privacy.p4"))}</p>
+      <p>${esc(t("privacy.p5"))}</p>
+      <p>${esc(t("privacy.p6"))}</p>
+    </div>
+  </div>`;
+  $("#privacy-back").onclick = () => setView(view);
+}
+
+/* ---------- home ---------- */
+
+const typeLabel = (type) => (type === "stool" ? t("log.stool") : t("log.urine"));
+// The app's mark: a heavy drop and a light one. Drawn, not typed, so no emoji font can be missing.
+const typeGlyph = (type) => type === "stool"
+  ? `<svg viewBox="0 0 32 32" aria-hidden="true" width="26" height="26"><path d="M16 3c4 5.4 7 9.3 7 13.2A7 7 0 0 1 9 16.2C9 12.3 12 8.4 16 3Z" fill="currentColor" stroke="none"/></svg>`
+  : `<svg viewBox="0 0 32 32" aria-hidden="true" width="26" height="26"><path d="M16 3c4 5.4 7 9.3 7 13.2A7 7 0 0 1 9 16.2C9 12.3 12 8.4 16 3Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>`;
+const colorInfo = (type, id) => (COLORS[type] || []).find((c) => c.id === id) || null;
+
+const FLAME = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3c1 3.2 4.8 4.6 4.8 9a4.8 4.8 0 1 1-9.6 0c0-2 .9-3.2 2-4.4.2 1.6.9 2.4 1.8 2.9C11.4 8.4 11 5.6 12 3Z"/></svg>`;
+
+function streakChip() {
+  if (!streak) return "";
+  if (streak.locked) return `<button type="button" class="chip-streak" data-open-streak>${esc(t("home.chipStreakLocked"))}</button>`;
+  const label = streak.value > 0 ? t("home.chipStreak", { n: streak.value }) : t("home.chipStreakStart");
+  return `<button type="button" class="chip-streak" data-open-streak>${FLAME} ${esc(label)}</button>`;
+}
+
+async function viewHome() {
+  app.innerHTML = `<div class="page-head">
+      <div class="stack-tight"><h1>${esc(t("home.greeting"))}</h1><span class="muted">${esc(fullDateVn(todayVn()))}</span></div>
+      <div id="home-chip">${streakChip()}</div>
+    </div>
+    ${navigator.onLine ? "" : `<div class="banner" style="margin-bottom:var(--sp-3)">${esc(t("home.offline"))}</div>`}
+    <div class="card log-card">
+      <div class="log-actions">
+        <button type="button" class="log-btn ${privateNext ? "is-private" : ""}" data-log="stool">
+          <span class="glyph type-icon">${typeGlyph("stool")}</span><span>${esc(t("home.logStool"))}</span>
+        </button>
+        <button type="button" class="log-btn ${privateNext ? "is-private" : ""}" data-log="urine">
+          <span class="glyph type-icon">${typeGlyph("urine")}</span><span>${esc(t("home.logUrine"))}</span>
+        </button>
+      </div>
+      <p class="log-hint muted">${esc(t("home.logHint"))}</p>
+      <div class="private-row">
+        <label class="switch">
+          <input type="checkbox" id="private-next" ${privateNext ? "checked" : ""}>
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>${esc(t("home.private"))}</span>
+        </label>
+        <span class="private-warn">${esc(t("home.privateWarn"))}</span>
+      </div>
+    </div>
+    <div id="home-invite">${inviteBlock()}</div>
+    <div class="page-head" style="margin-top:var(--sp-4); margin-bottom:var(--sp-2)">
+      <h2>${esc(t("home.timeline"))}</h2>
+    </div>
+    <div class="filter-chips" role="group" aria-label="${esc(t("home.timeline"))}">
+      <button type="button" class="chip" data-scope="all" aria-pressed="${scope === "all"}">${esc(t("home.filterAll"))}</button>
+      <button type="button" class="chip" data-scope="mine" aria-pressed="${scope === "mine"}">${esc(t("home.filterMine"))}</button>
+    </div>
+    <div class="timeline" id="timeline"><div class="stack"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:80%"></div></div></div>
+    <div style="text-align:center; margin-top:var(--sp-3)"><button type="button" class="btn btn-quiet" id="load-more" hidden>${esc(t("common.more"))}</button></div>`;
+
+  $("#private-next").onchange = (e) => {
+    privateNext = e.target.checked;
+    for (const b of $$("[data-log]")) b.classList.toggle("is-private", privateNext);
+  };
+  for (const b of $$("[data-log]")) b.onclick = () => log(b.dataset.log);
+  for (const b of $$("[data-scope]")) {
+    b.onclick = () => {
+      scope = b.dataset.scope;
+      for (const x of $$("[data-scope]")) x.setAttribute("aria-pressed", String(x.dataset.scope === scope));
+      loadTimeline().catch(fail);
+    };
+  }
+  $$("[data-open-streak]").forEach((b) => (b.onclick = () => setView("streak")));
+  $("#load-more").onclick = () => loadMore().catch(fail);
+
+  bindInvite();
+  // The chip and the timeline read independently; a failed chip must not cost the timeline.
+  api("/api/streak").then((s) => {
+    streak = s;
+    const chip = $("#home-chip");
+    if (chip) chip.innerHTML = streakChip();
+    $$("[data-open-streak]").forEach((b) => (b.onclick = () => setView("streak")));
+  }).catch(() => {});
+  try {
+    await loadTimeline();
+  } catch (err) {
+    paintTimeline();
+    if (!(err instanceof ApiError && err.status === 0)) fail(err);
+  }
+  focusFromUrl();
+}
+
+// A push notification lands on `/?event=<id>`: bring that log into view once and mark it briefly.
+async function focusFromUrl() {
+  const id = new URLSearchParams(location.search).get("event");
+  if (!id) return;
+  history.replaceState(null, "", location.pathname + location.hash);
+  analytics("notification_clicked", {});
+  let el = document.querySelector(`[data-event="${CSS.escape(id)}"]`);
+  for (let i = 0; i < 4 && !el; i++) {
+    if (!nextCursor) break;
+    await loadMore().catch(() => {});
+    el = document.querySelector(`[data-event="${CSS.escape(id)}"]`);
+  }
+  if (!el) return;
+  flashId = id;
+  paintTimeline();
+  document.querySelector(`[data-event="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  setTimeout(() => {
+    flashId = null;
+    document.querySelector(`[data-event="${CSS.escape(id)}"]`)?.removeAttribute("data-flash");
+  }, 2200);
+}
+
+function inviteBlock() {
+  if (!couple || couple.state === "paired") return "";
+  if (couple.state === "invited" && couple.invite) {
+    const link = new URL(couple.invite.link, location.origin).href;
+    const exp = new Date(couple.invite.expiresAt);
+    return `<div class="card invite-card">
+      <span class="section-title">${esc(t("invite.waiting"))}</span>
+      <div class="invite-link num" id="invite-link">${esc(link)}</div>
+      <p class="inline-note">${esc(t("invite.expires", { date: exp.toLocaleDateString("vi-VN") }))}</p>
+      <div class="row">
+        <button type="button" class="btn btn-primary" id="invite-copy">${esc(t("invite.copy"))}</button>
+        <button type="button" class="btn" id="invite-share">${esc(t("invite.share"))}</button>
+        <button type="button" class="btn btn-quiet" id="invite-resend">${esc(t("invite.resend"))}</button>
+        <button type="button" class="btn btn-quiet" id="invite-cancel">${esc(t("invite.cancel"))}</button>
+      </div>
+    </div>`;
+  }
+  return `<div class="card invite-card">
+    <span class="section-title">${esc(t("invite.soloTitle"))}</span>
+    <p class="muted">${esc(t("invite.soloBody"))}</p>
+    <div class="row">
+      <button type="button" class="btn btn-primary" id="invite-create">${esc(t("invite.create"))}</button>
+      <button type="button" class="btn btn-quiet" id="invite-solo">${esc(t("invite.soloCta"))}</button>
+    </div>
+  </div>`;
+}
+
+function bindInvite() {
+  const copyBtn = $("#invite-copy");
+  if (copyBtn) {
+    copyBtn.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText($("#invite-link").textContent);
+        toast(t("invite.copied"));
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents($("#invite-link"));
+        const sel = getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    };
+    $("#invite-share").onclick = async () => {
+      const url = $("#invite-link").textContent;
+      if (navigator.share) await navigator.share({ title: t("brand"), text: t("invite.soloBody"), url }).catch(() => {});
+      else copyBtn.click();
+    };
+    $("#invite-resend").onclick = () => createInvite(true).catch(fail);
+    $("#invite-cancel").onclick = async () => {
+      try {
+        await api("/api/invites", { method: "DELETE" });
+        await loadState();
+        render();
+      } catch (err) { fail(err); }
+    };
+  }
+  const create = $("#invite-create");
+  if (create) create.onclick = () => createInvite(false).catch(fail);
+  const solo = $("#invite-solo");
+  if (solo) solo.onclick = () => $("#home-invite").innerHTML = "";
+}
+
+async function createInvite(resend) {
+  await api("/api/invites", { method: "POST", body: JSON.stringify({ resend }) });
+  await loadState();
+  await render();
+}
+
+async function loadTimeline() {
+  const data = await api(`/api/timeline?scope=${scope}&limit=30`);
+  events = data.items;
+  nextCursor = data.nextCursor;
+  paintTimeline();
+  $("#load-more").hidden = !nextCursor;
+}
+
+async function loadMore() {
+  if (!nextCursor) return;
+  const data = await api(`/api/timeline?scope=${scope}&limit=30&before=${encodeURIComponent(nextCursor)}`);
+  events = [...events, ...data.items];
+  nextCursor = data.nextCursor;
+  paintTimeline();
+  $("#load-more").hidden = !nextCursor;
+}
+
+function pendingItems() {
+  if (scope !== "all" && scope !== "mine") return [];
+  return readQueue().map((e) => ({
+    id: `pending-${e.clientId}`,
+    pending: true,
+    type: e.type,
+    loggedAt: e.loggedAt,
+    visibility: e.visibility,
+    mine: true,
+    ownerName: me?.name || "",
+    reactions: [],
+  }));
+}
+
+function paintTimeline() {
+  const el = $("#timeline");
+  if (!el) return;
+  const all = [...pendingItems(), ...events].sort((a, b) => b.loggedAt.localeCompare(a.loggedAt));
+  if (!all.length) {
+    el.innerHTML = `<p class="empty">${esc(t("home.empty"))}<br><button type="button" class="btn btn-primary" data-log-first>${esc(t("home.emptyCta"))}</button></p>`;
+    $("[data-log-first]")?.addEventListener("click", () => $("[data-log='stool']")?.click());
+    return;
+  }
+  let html = "";
+  let lastDay = "";
+  for (const e of all) {
+    const day = vnDate(e.loggedAt);
+    if (day !== lastDay) {
+      html += `<div class="day-head">${esc(dateLabel(day))}</div>`;
+      lastDay = day;
+    }
+    html += eventHtml(e);
+  }
+  el.innerHTML = html;
+  bindEventRow(el);
+}
+
+function eventHtml(e) {
+  const mine = e.mine;
+  const owner = mine ? t("home.you") : (e.ownerName || t("home.partner"));
+  const color = colorInfo(e.type, e.color);
+  const meta = [];
+  if (e.type === "stool" && e.bristolType) meta.push(`Bristol ${e.bristolType}`);
+  if (color) meta.push(`<span><i class="swatch" style="background:${color.hex}"></i>${esc(color.label)}</span>`);
+  if (e.urgency) meta.push(esc(t("log.urgency" + e.urgency)));
+  if (e.pain) meta.push("Đau");
+  const reactions = (e.reactions || []).map((r) =>
+    `<button type="button" class="reaction-chip" data-react-emoji="${esc(r.emoji)}" data-mine="${r.mine}" ${e.pending ? "disabled" : ""}>${esc(r.emoji)}</button>`,
+  ).join("");
+  return `<article class="event" data-event="${esc(e.id)}" data-private="${e.visibility === "private"}"${e.id === flashId ? ' data-flash="1"' : ""}>
+    <div class="event-head">
+      <span class="event-owner">${esc(owner)}</span>
+      <span class="event-type"><span class="type-icon">${typeGlyph(e.type)}</span> ${esc(typeLabel(e.type))}</span>
+      <span class="event-time num">${esc(timeVn(e.loggedAt))}</span>
+      ${e.pending ? `<span class="pending-badge">${esc(t("home.pending", { n: readQueue().length }))}</span>` : ""}
+      ${e.visibility === "private" ? `<span class="lock"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.6"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> ${esc(t("log.privateBadge"))}</span>` : ""}
+    </div>
+    ${meta.length ? `<div class="event-meta">${meta.join(" · ")}</div>` : ""}
+    ${e.note ? `<div class="event-note">${esc(e.note)}</div>` : ""}
+    <div class="event-foot">
+      ${reactions}
+      ${e.pending ? "" : `<button type="button" class="react-btn" data-react-toggle="1" aria-label="${esc(t("log.react"))}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> ${esc(t("log.react"))}</button>`}
+    </div>
+    ${reactOpen === e.id ? `<div class="emoji-row" data-emoji-row="1">${EMOJIS.map((x) =>
+      `<button type="button" class="emoji-btn" data-emoji="${esc(x)}" data-selected="${(e.reactions || []).some((r) => r.mine && r.emoji === x)}">${x}</button>`,
+    ).join("")}</div>` : ""}
+  </article>`;
+}
+
+function bindEventRow(el) {
+  el.onclick = async (e) => {
+    const article = e.target.closest("[data-event]");
+    if (!article) return;
+    const id = article.dataset.event;
+    if (e.target.closest("[data-emoji]")) {
+      const emoji = e.target.closest("[data-emoji]").dataset.emoji;
+      reactOpen = null;
+      await react(id, emoji);
+      return;
+    }
+    if (e.target.closest("[data-react-toggle]")) {
+      reactOpen = reactOpen === id ? null : id;
+      paintTimeline();
+      return;
+    }
+    const chip = e.target.closest("[data-react-emoji]");
+    if (chip) {
+      if (chip.dataset.mine === "true") await react(id, null);
+      else await react(id, chip.dataset.reactEmoji);
+      return;
+    }
+    if (id.startsWith("pending-")) return;
+    openEvent(events.find((x) => x.id === id));
+  };
+}
+
+async function react(eventId, emoji) {
+  try {
+    if (emoji === null) await api(`/api/events/${eventId}/reaction`, { method: "DELETE" });
+    else await api(`/api/events/${eventId}/reaction`, { method: "PUT", body: JSON.stringify({ emoji }) });
+    await refreshTimeline();
+  } catch (err) { fail(err); }
+}
+
+// `withStreak` is opt-in: polling every three seconds must not re-read the streak on every tick.
+async function refreshTimeline(withStreak = false) {
+  const data = await api(`/api/timeline?scope=${scope}&limit=30`);
+  events = data.items;
+  nextCursor = data.nextCursor;
+  paintTimeline();
+  const more = $("#load-more");
+  if (more) more.hidden = !nextCursor;
+  if (withStreak) await refreshStreakChip();
+}
+
+async function refreshStreakChip() {
+  try {
+    streak = await api("/api/streak");
+    const chip = $("#home-chip");
+    if (chip) chip.innerHTML = streakChip();
+    $$("[data-open-streak]").forEach((b) => (b.onclick = () => setView("streak")));
+  } catch { /* the chip is not worth failing the timeline over */ }
+}
+
+/* ---------- event dialog ---------- */
+
+let editing = null;
+
+function openEvent(event) {
+  if (!event) return;
+  editing = event;
+  const dlg = $("#event-dialog");
+  const mine = event.mine && !event.pending;
+  const colors = COLORS[event.type] || [];
+  $("#event-title").textContent = t("log.detail");
+  const header = `<div class="stack-tight">
+      <div class="row-between">
+        <span style="font-weight:600"><span class="type-icon">${typeGlyph(event.type)}</span> ${esc(typeLabel(event.type))}</span>
+        <span class="muted num">${esc(timeVn(event.loggedAt))}</span>
+      </div>
+      <span class="inline-note">${esc(t("log.timeReadonly"))}${event.visibility === "private" ? ` · ${esc(t("log.lockHint"))}` : ""}</span>
+    </div>`;
+
+  // Someone else's log is a record, not a form: show the values, hide every control that could edit them.
+  if (!mine) {
+    const theirColor = colorInfo(event.type, event.color);
+    const rows = [
+      event.type === "stool" && event.bristolType ? [t("log.bristol"), `Bristol ${event.bristolType}`] : null,
+      theirColor ? [t("log.color"), `<i class="swatch" style="background:${theirColor.hex}"></i>${esc(theirColor.label)}`] : null,
+      event.urgency ? [t("log.urgency"), esc(t("log.urgency" + event.urgency))] : null,
+      event.pain !== null ? [t("log.pain"), esc(event.pain ? "Có" : "Không")] : null,
+      event.note ? [t("log.note"), esc(event.note)] : null,
+    ].filter(Boolean);
+    $("#event-body").innerHTML = `${header}
+      ${rows.length ? `<dl class="detail-list">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join("")}</dl>` : `<p class="muted">${esc(t("log.none"))}</p>`}
+      ${event.visibility === "private" ? `<p class="muted">${esc(t("log.lockHint"))}</p>` : ""}`;
+    $("#event-save").hidden = true;
+    $("#event-delete").hidden = true;
+    dlg.showModal();
+    return;
+  }
+
+  $("#event-body").innerHTML = `${header}
+    <fieldset class="stack" style="border:0;padding:0;margin:0">
+      ${event.type === "stool" ? `<label>${esc(t("log.bristol"))}
+        <select name="bristolType">
+          <option value="">—</option>
+          ${[1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}" ${event.bristolType === n ? "selected" : ""}>${n}</option>`).join("")}
+        </select></label>` : ""}
+      <div class="stack-tight">
+        <span class="muted" style="font-weight:500">${esc(t("log.color"))}</span>
+        <div class="row" data-colors>
+          <button type="button" class="chip" data-color="" aria-pressed="${!event.color}">—</button>
+          ${colors.map((c) => `<button type="button" class="chip" data-color="${c.id}" aria-pressed="${event.color === c.id}">
+            <i class="swatch" style="background:${c.hex}"></i>${esc(c.label)}</button>`).join("")}
+        </div>
+      </div>
+      <label>${esc(t("log.urgency"))}
+        <select name="urgency">
+          <option value="">—</option>
+          ${[1, 2, 3].map((n) => `<option value="${n}" ${event.urgency === n ? "selected" : ""}>${esc(t("log.urgency" + n))}</option>`).join("")}
+        </select>
+      </label>
+      <label class="switch">
+        <input type="checkbox" name="pain" ${event.pain ? "checked" : ""}>
+        <span class="switch-track" aria-hidden="true"></span>
+        <span>${esc(t("log.pain"))}</span>
+      </label>
+      <label>${esc(t("log.note"))}
+        <textarea name="note" maxlength="200" rows="3">${esc(event.note || "")}</textarea>
+        <span class="inline-note" data-count>${esc(t("log.noteCount", { n: (event.note || "").length }))}</span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" name="private" ${event.visibility === "private" ? "checked" : ""}>
+        <span class="switch-track" aria-hidden="true"></span>
+        <span>${esc(t("log.visibility"))}</span>
+      </label>
+      <p class="muted" data-private-hint ${event.visibility === "private" ? "" : "hidden"}>${esc(t("home.privateWarn"))}</p>
+    </fieldset>`;
+
+  const form = $("#event-form");
+  form.dataset.color = event.color || "";
+  form.querySelectorAll("[data-color]").forEach((b) => {
+    b.onclick = () => {
+      form.dataset.color = b.dataset.color;
+      form.querySelectorAll("[data-color]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    };
+  });
+  const note = form.elements.note;
+  const count = $("[data-count]");
+  if (note) note.oninput = () => { count.textContent = t("log.noteCount", { n: note.value.length }); };
+  const priv = form.elements.private;
+  if (priv) priv.onchange = () => { $("[data-private-hint]").hidden = !priv.checked; };
+  $("#event-save").hidden = !mine;
+  $("#event-delete").hidden = !mine;
+  dlg.showModal();
+}
+
+$("#event-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!editing) return;
+  const f = e.target;
+  if (!editing.mine) { $("#event-dialog").close(); return; }
+  try {
+    await api(`/api/events/${editing.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        bristolType: f.elements.bristolType ? f.elements.bristolType.value || null : undefined,
+        color: f.dataset.color || null,
+        urgency: f.elements.urgency.value || null,
+        pain: f.elements.pain.checked,
+        note: f.elements.note.value,
+        visibility: f.elements.private.checked ? "private" : "shared",
+      }),
+    });
+    $("#event-dialog").close();
+    toast(t("log.saved"));
+    await refreshTimeline();
+  } catch (err) { fail(err); }
+});
+
+$("#event-delete").onclick = async () => {
+  if (!editing) return;
+  $("#event-dialog").close();
+  const ok = await askConfirm({
+    title: t("log.deleteTitle"),
+    body: t("log.deleteBody"),
+    okLabel: t("log.delete"),
+  });
+  if (!ok) return;
+  try {
+    await api(`/api/events/${editing.id}`, { method: "DELETE" });
+    $("#event-dialog").close();
+    toast(t("log.deleted"));
+    await refreshTimeline();
+  } catch (err) { fail(err); }
+};
+
+/* ---------- streak ---------- */
+
+async function viewStreak() {
+  app.innerHTML = `<div class="page-head"><h1>${esc(t("streak.title"))}</h1></div>
+    <div class="stack"><div class="skeleton" style="width:50%"></div><div class="skeleton" style="width:70%"></div></div>`;
+  try {
+    streak = await api("/api/streak");
+  } catch (err) { return fail(err); }
+  if (streak.locked) {
+    app.innerHTML = `<div class="page-head"><h1>${esc(t("streak.title"))}</h1></div>
+      <p class="empty">${esc(t("streak.locked"))}<br><button type="button" class="btn btn-primary" id="streak-invite">${esc(t("me.invite"))}</button></p>`;
+    $("#streak-invite").onclick = () => setView("home");
+    return;
+  }
+  const stateLine = streak.today.both
+    ? t("streak.todayBoth")
+    : streak.today.mine
+      ? t("streak.todayWaitPartner")
+      : streak.today.partner
+        ? t("streak.todayWaitMe")
+        : t("streak.todayNone");
+  const dots = streak.days.map((d) => {
+    const st = d.before ? "before" : d.both ? "both" : d.mine || d.partner ? "one" : "none";
+    const title = d.before ? t("streak.before") : d.both ? t("streak.legendBoth") : d.mine || d.partner ? t("streak.legendOne") : t("streak.legendNone");
+    return `<div class="dot-wrap"><div class="dot" data-state="${st}" title="${esc(title)}" aria-label="${esc(title)}">${esc(shortDate(d.date))}</div><span class="dot-label">${esc(weekdayOf(d.date))}</span></div>`;
+  }).join("");
+
+  app.innerHTML = `<div class="page-head"><h1>${esc(t("streak.title"))}</h1></div>
+    <div class="card">
+      <div class="streak-hero">
+        <div class="streak-number num" data-streak-number>${FLAME.replace('width="14" height="14"', 'width="42" height="42"')} ${streak.value}</div>
+        <div class="streak-unit">${esc(t("streak.unit"))}</div>
+        <div class="streak-state">${esc(stateLine)}</div>
+      </div>
+      <div class="dots">${dots}</div>
+      <p class="muted" style="margin-top:var(--sp-4); text-align:center">${esc(t("streak.rule"))}</p>
+      <p class="inline-note" style="text-align:center">${esc(t("streak.legend"))}</p>
+    </div>
+    ${streak.value === 0 && streak.everHadStreak ? `<p class="muted" style="text-align:center">${esc(t("streak.reset"))}</p>` : ""}`;
+}
+
+/* ---------- recap ---------- */
+
+async function viewRecap() {
+  app.innerHTML = `<div class="page-head"><h1>${esc(t("recap.title"))}</h1></div>
+    <div class="stack"><div class="skeleton" style="width:40%"></div><div class="skeleton" style="width:70%"></div></div>`;
+  try {
+    recap = await api(`/api/recap${recapWeek ? `?week=${recapWeek}` : ""}`);
+  } catch (err) { return fail(err); }
+  if (recap.locked) {
+    app.innerHTML = `<div class="page-head"><h1>${esc(t("recap.title"))}</h1></div>
+      <p class="empty">${esc(t("recap.locked"))}<br><button type="button" class="btn btn-primary" id="recap-invite">${esc(t("me.invite"))}</button></p>`;
+    $("#recap-invite").onclick = () => setView("home");
+    return;
+  }
+  const weekLabel = `${shortDate(recap.weekStart)} – ${shortDate(recap.weekEnd)}`;
+  const nav = `<div class="week-nav">
+    <button type="button" class="btn btn-quiet" id="week-prev" ${recap.prevWeek ? "" : "disabled"}>← ${esc(t("recap.prev"))}</button>
+    <span class="muted num">${esc(weekLabel)}</span>
+    <button type="button" class="btn btn-quiet" id="week-next" ${recap.nextWeek ? "" : "disabled"}>${esc(t("recap.next"))} →</button>
+  </div>`;
+
+  if (!recap.ready) {
+    const beforePair = recap.reason === "before pair";
+    app.innerHTML = `<div class="page-head"><h1>${esc(t("recap.title"))}</h1></div>
+      ${nav}
+      <div class="card stack" style="margin-top:var(--sp-3)">
+        <p style="font-weight:600">${esc(beforePair ? t("recap.beforePair") : t("recap.notReady"))}</p>
+        ${beforePair ? "" : `<p class="muted">${esc(t("recap.notReadyHint"))}</p>`}
+        <button type="button" class="btn btn-primary" id="recap-log">${esc(t("home.emptyCta"))}</button>
+      </div>`;
+  } else {
+    const max = Math.max(recap.mine, recap.partner, 1);
+    const bar = (n, partner) => `<div class="bar" data-partner="${partner}"><span style="width:${Math.round((n / max) * 100)}%"></span></div>`;
+    app.innerHTML = `<div class="page-head"><h1>${esc(t("recap.title"))}</h1></div>
+      ${nav}
+      <div class="card" style="margin-top:var(--sp-3)">
+        <div class="recap-hero">
+          <div class="recap-days num">${recap.daysBoth}</div>
+          <div class="muted">${esc(t("recap.days"))} · /7</div>
+        </div>
+        ${recap.compare ? `<div class="compare">
+          <div class="compare-row"><div class="compare-label"><span>${esc(t("recap.you"))}</span><span class="num">${recap.mine}</span></div>${bar(recap.mine, false)}</div>
+          <div class="compare-row"><div class="compare-label"><span>${esc(t("recap.partner"))}</span><span class="num">${recap.partner}</span></div>${bar(recap.partner, true)}</div>
+        </div>` : ""}
+        <p class="joke" style="margin-top:var(--sp-4)">“${esc(recap.joke)}”</p>
+        <p class="muted" style="margin-top:var(--sp-2)">${esc(t("recap.streakMax"))}: ${recap.streakMax}</p>
+        <button type="button" class="btn btn-primary btn-block" id="recap-share" style="margin-top:var(--sp-4)">${esc(t("recap.share"))}</button>
+      </div>`;
+    $("#recap-share").onclick = () => openShare().catch(fail);
+  }
+  if (recap.prevWeek) $("#week-prev").onclick = () => { recapWeek = recap.prevWeek; viewRecap(); };
+  if (recap.nextWeek) $("#week-next").onclick = () => { recapWeek = recap.nextWeek; viewRecap(); };
+  $("#recap-log")?.addEventListener("click", () => setView("home"));
+}
+
+/* ---------- share card ---------- */
+
+let shareBlob = null;
+
+async function drawCard() {
+  const W = 1080;
+  const H = 1350;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  const paper = "#f9f6f2";
+  const ink = "#2a2320";
+  const muted = "#6a6058";
+  const accent = "#8a4a2a";
+
+  await document.fonts.load('600 96px "Public Sans"').catch(() => {});
+  await document.fonts.ready.catch(() => {});
+  const font = (weight, size) => `${weight} ${size}px "Public Sans", ui-sans-serif, system-ui, sans-serif`;
+
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(42,35,32,0.18)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(48, 48, W - 96, H - 96);
+
+  // Two drops: the app's own mark, repeated once.
+  const drop = (cx, cy, r, filled) => {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r * 1.75);
+    ctx.bezierCurveTo(cx + r * 0.9, cy - r * 1.15, cx + r, cy - r * 0.25, cx + r, cy);
+    ctx.arc(cx, cy, r, 0, Math.PI);
+    ctx.bezierCurveTo(cx - r, cy - r * 0.25, cx - r * 0.9, cy - r * 1.15, cx, cy - r * 1.75);
+    if (filled) { ctx.fillStyle = ink; ctx.fill(); }
+    else { ctx.strokeStyle = ink; ctx.lineWidth = 9; ctx.stroke(); }
+  };
+  drop(W / 2 - 42, 190, 38, true);
+  drop(W / 2 + 42, 190, 32, false);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = ink;
+  ctx.font = font(600, 54);
+  ctx.fillText(t("recap.cardTitle"), W / 2, 330);
+
+  ctx.font = font(600, 210);
+  ctx.fillText(String(recap.daysBoth), W / 2, 580);
+  ctx.font = font(400, 42);
+  ctx.fillStyle = muted;
+  ctx.fillText(t("recap.cardDays"), W / 2, 650);
+
+  if (recap.compare) {
+    const max = Math.max(recap.mine, recap.partner, 1);
+    const barW = W - 300;
+    const x = 150;
+    const rows = [
+      { label: t("recap.you"), n: recap.mine, color: ink, y: 790 },
+      { label: t("recap.partner"), n: recap.partner, color: accent, y: 930 },
+    ];
+    for (const row of rows) {
+      ctx.textAlign = "left";
+      ctx.fillStyle = muted;
+      ctx.font = font(500, 38);
+      ctx.fillText(row.label, x, row.y - 24);
+      ctx.fillStyle = "rgba(42,35,32,0.08)";
+      ctx.beginPath();
+      ctx.roundRect(x, row.y, barW, 30, 15);
+      ctx.fill();
+      const w = Math.max(30, Math.round((row.n / max) * barW));
+      ctx.fillStyle = row.color;
+      ctx.beginPath();
+      ctx.roundRect(x, row.y, w, 30, 15);
+      ctx.fill();
+    }
+  }
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = ink;
+  ctx.font = font(500, 44);
+  wrapText(ctx, `“${recap.joke}”`, W / 2, recap.compare ? 1080 : 900, W - 260, 58);
+
+  ctx.fillStyle = muted;
+  ctx.font = font(400, 30);
+  ctx.fillText(t("recap.cardFooter"), W / 2, H - 110);
+
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob"))), "image/png"));
+}
+
+function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+  const words = text.split(" ");
+  let line = "";
+  const lines = [];
+  for (const word of words) {
+    const test = line ? `${line} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else line = test;
+  }
+  if (line) lines.push(line);
+  lines.forEach((l, i) => ctx.fillText(l, x, y + i * lineHeight));
+}
+
+async function openShare() {
+  const dlg = $("#share-dialog");
+  $("#share-preview").innerHTML = `<div class="skeleton" style="height:280px"></div>`;
+  dlg.showModal();
+  try {
+    shareBlob = await drawCard();
+  } catch {
+    shareBlob = null;
+    $("#share-preview").innerHTML = `<p class="error">${esc(t("recap.cardFail"))}</p>`;
+    return;
+  }
+  const url = URL.createObjectURL(shareBlob);
+  $("#share-preview").innerHTML = `<img src="${url}" alt="${esc(t("recap.cardTitle"))}" style="width:100%;border:1px solid var(--rule);border-radius:var(--r-sm)">`;
+}
+
+function downloadCard() {
+  if (!shareBlob) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(shareBlob);
+  a.download = `nang-nhe-${recap.weekStart}.png`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(t("recap.downloaded"));
+  analytics("recap_shared", { channel: "download" });
+}
+
+$("#share-save").onclick = downloadCard;
+$("#share-now").onclick = async () => {
+  if (!shareBlob) return;
+  const file = new File([shareBlob], `nang-nhe-${recap.weekStart}.png`, { type: "image/png" });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: t("recap.cardTitle") });
+      analytics("recap_shared", { channel: "share" });
+    } catch { /* cancelled */ }
+  } else downloadCard();
+};
+
+/* ---------- me ---------- */
+
+function schemeTokens(id) {
+  const probe = document.createElement("div");
+  probe.dataset.scheme = id;
+  probe.style.cssText = "position:absolute;visibility:hidden";
+  document.body.append(probe);
+  const cs = getComputedStyle(probe);
+  const val = (k) => cs.getPropertyValue(k).trim() || "transparent";
+  const out = { paper: val("--paper"), ink: val("--ink"), swatches: ["--paper", "--sunken", "--ink", "--accent"].map(val) };
+  probe.remove();
+  return out;
+}
+
+async function viewMe() {
+  if (!settings) settings = await api("/api/settings").catch(() => null);
+  if (!couple) await loadState().catch(() => {});
+  const isPaired = couple?.state === "paired";
+  const s = settings || {};
+  const push = await pushState().catch(() => "unsupported");
+  const pushLine = push === "on" ? t("me.pushOn") : push === "blocked" ? t("me.pushBlocked") : push === "unsupported" ? t("me.pushUnsupported") : t("me.pushOff");
+
+  app.innerHTML = `<div class="page-head"><h1>${esc(t("me.title"))}</h1></div>
+    <div class="me-head">
+      <span class="avatar" data-initial="${esc((me?.name || "?").charAt(0))}"></span>
+      <div class="stack-tight">
+        <strong>${esc(me?.name || "")}</strong>
+        <span class="muted">${esc(me?.email || "")}</span>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <form id="name-form" class="row" style="align-items:flex-end">
+        <label style="flex:1">${esc(t("me.name"))}
+          <input name="name" maxlength="30" value="${esc(me?.name || "")}" required>
+        </label>
+        <button class="btn btn-primary" type="submit">${esc(t("me.save"))}</button>
+      </form>
+      <p class="inline-note">${esc(t("me.avatarHint"))}</p>
+    </div>
+
+    <div class="settings-section">
+      <span class="section-title">${esc(t("me.couple"))}</span>
+      ${isPaired
+        ? `<p>${esc(t("invite.pairTitle", { name: couple.partner?.name || t("home.partner") }))}</p>
+           <div class="row"><button type="button" class="btn btn-danger" id="unpair-btn">${esc(t("me.unpair"))}</button></div>`
+        : `<div id="me-invite">${inviteBlock()}</div>`}
+    </div>
+
+    <div class="settings-section">
+      <span class="section-title">${esc(t("me.remind"))}</span>
+      <form id="remind-form" class="stack">
+        <label class="switch">
+          <input type="checkbox" name="remindEnabled" ${s.remindEnabled ? "checked" : ""}>
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>${esc(t("me.remindOn"))}</span>
+        </label>
+        <div class="field-grid">
+          <div class="stack-tight">
+            <span class="muted" style="font-weight:500">${esc(t("me.window"))}</span>
+            <div class="row" style="flex-wrap:nowrap">
+              <input type="time" name="windowStart" value="${esc(s.windowStart || "08:00")}" aria-label="${esc(t("me.windowFrom"))}">
+              <span class="muted">–</span>
+              <input type="time" name="windowEnd" value="${esc(s.windowEnd || "22:00")}" aria-label="${esc(t("me.windowTo"))}">
+            </div>
+          </div>
+          <label>${esc(t("me.interval"))}
+            <select name="intervalHours">
+              ${[2, 3, 4].map((n) => `<option value="${n}" ${s.intervalHours === n ? "selected" : ""}>${esc(t("me.interval" + n))}</option>`).join("")}
+            </select>
+          </label>
+        </div>
+        <label>${esc(t("me.max"))}
+          <input type="number" name="maxPerDay" min="1" max="24" value="${s.maxPerDay ?? 5}">
+        </label>
+        <div class="row">
+          <button class="btn btn-primary" type="submit">${esc(t("me.saveSettings"))}</button>
+        </div>
+      </form>
+      <div class="stack-tight" style="border-top:1px solid var(--rule); padding-top:var(--sp-3)">
+        <div class="row-between"><span>${esc(t("me.push"))}</span><span class="muted">${esc(pushLine)}</span></div>
+        <div class="row">
+          <button type="button" class="btn" id="push-toggle" ${push === "unsupported" || push === "blocked" ? "disabled" : ""}>
+            ${push === "on" ? esc(t("me.pushDisable")) : esc(t("me.pushEnable"))}
+          </button>
+          <button type="button" class="btn btn-quiet" id="push-test" ${push === "on" ? "" : "hidden"}>${esc(t("me.pushTest"))}</button>
+        </div>
+        ${/iPad|iPhone|iPod/.test(navigator.userAgent) ? `<p class="inline-note">${esc(t("me.pushIos"))}</p>` : ""}
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <span class="section-title">${esc(t("recap.title"))}</span>
+      <label class="switch">
+        <input type="checkbox" id="compare-toggle" ${s.recapCompare ? "checked" : ""}>
+        <span class="switch-track" aria-hidden="true"></span>
+        <span>${esc(t("me.recapCompare"))}</span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" id="react-toggle" ${s.reactEnabled ? "checked" : ""}>
+        <span class="switch-track" aria-hidden="true"></span>
+        <span>${esc(t("me.reactNotify"))}</span>
+      </label>
+    </div>
+
+    <div class="settings-section">
+      <span class="section-title">${esc(t("me.scheme"))}</span>
+      <div class="scheme-grid" id="scheme-grid" role="group" aria-label="${esc(t("me.scheme"))}"></div>
+    </div>
+
+    <div class="settings-section">
+      <span class="section-title">${esc(t("me.privacy"))}</span>
+      <p class="muted">${esc(t("me.disclaimer"))}</p>
+      <div class="row"><button type="button" class="btn" id="privacy-btn">${esc(t("consent.privacy"))}</button></div>
+    </div>
+
+    <div class="settings-section">
+      <span class="section-title">${esc(t("me.data"))}</span>
+      <div class="danger-zone">
+        <p class="muted">${esc(t("me.exportBody"))}</p>
+        <div class="row"><button type="button" class="btn" id="export-btn">${esc(t("me.exportSend"))}</button></div>
+        <div class="row"><button type="button" class="btn btn-danger" id="clear-btn">${esc(t("me.clearLogs"))}</button></div>
+        <div class="row"><button type="button" class="btn btn-danger" id="delete-btn">${esc(t("me.deleteAccount"))}</button></div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="row-between">
+        <span class="muted">${esc(t("brand.tagline"))}</span>
+        <a class="btn btn-quiet" href="/cdn-cgi/access/logout">${esc(t("me.logout"))}</a>
+      </div>
+    </div>`;
+
+  paintSchemes();
+  bindInvite();
+  $("#name-form").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const name = e.target.elements.name.value.trim();
+      me = await api("/api/me", { method: "PATCH", body: JSON.stringify({ name }) });
+      toast(t("me.saved"));
+      setChrome();
+      viewMe();
+    } catch (err) { fail(err); }
+  };
+  $("#remind-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      settings = await api("/api/settings", {
+        method: "PATCH",
+        body: JSON.stringify({
+          remindEnabled: f.elements.remindEnabled.checked,
+          windowStart: f.elements.windowStart.value,
+          windowEnd: f.elements.windowEnd.value,
+          intervalHours: Number(f.elements.intervalHours.value),
+          maxPerDay: Number(f.elements.maxPerDay.value),
+        }),
+      });
+      toast(t("me.saved"));
+      viewMe();
+    } catch (err) { fail(err); }
+  };
+  $("#push-toggle").onclick = togglePush;
+  $("#push-test").onclick = async () => {
+    try {
+      const { sent } = await api("/api/push/test", { method: "POST", body: "{}" });
+      toast(sent ? t("me.pushTestSent") : t("me.pushUnsupported"));
+    } catch (err) { fail(err); }
+  };
+  $("#compare-toggle").onchange = async (e) => {
+    try {
+      settings = await api("/api/settings", { method: "PATCH", body: JSON.stringify({ recapCompare: e.target.checked }) });
+      toast(t("me.saved"));
+    } catch (err) { fail(err); }
+  };
+  $("#react-toggle").onchange = async (e) => {
+    try {
+      settings = await api("/api/settings", { method: "PATCH", body: JSON.stringify({ reactEnabled: e.target.checked }) });
+      toast(t("me.saved"));
+    } catch (err) { fail(err); }
+  };
+  $("#privacy-btn").onclick = () => viewPrivacy();
+  $("#export-btn").onclick = async () => {
+    try {
+      const r = await api("/api/export-request", { method: "POST", body: "{}" });
+      toast(r.duplicate ? t("me.exportDup") : t("me.exportSent"));
+    } catch (err) { fail(err); }
+  };
+  $("#clear-btn").onclick = async () => {
+    const ok = await askConfirm({ title: t("me.clearTitle"), body: t("me.clearBody"), okLabel: t("me.clearLogs") });
+    if (!ok) return;
+    try {
+      await api("/api/logs", { method: "DELETE" });
+      toast(t("log.deleted"));
+      await refreshStateAndRender();
+    } catch (err) { fail(err); }
+  };
+  $("#delete-btn").onclick = async () => {
+    const ok = await askConfirm({
+      title: t("me.deleteTitle"),
+      body: t("me.deleteBody"),
+      okLabel: t("me.deleteAccount"),
+      word: "XOÁ",
+    });
+    if (!ok) return;
+    try {
+      await api("/api/account", { method: "DELETE", body: JSON.stringify({ confirm: "XOÁ" }) });
+      me = { ...me, deleted: true };
+      await render();
+    } catch (err) { fail(err); }
+  };
+  if ($("#unpair-btn")) {
+    $("#unpair-btn").onclick = async () => {
+      const ok = await askConfirm({
+        title: t("me.unpairTitle"),
+        body: t("me.unpairBody"),
+        okLabel: t("me.unpair"),
+        word: "HUỶ",
+      });
+      if (!ok) return;
+      try {
+        await api("/api/couple/unpair", { method: "POST", body: "{}" });
+        await refreshStateAndRender();
+      } catch (err) { fail(err); }
+    };
+  }
+}
+
+function paintSchemes() {
+  const grid = $("#scheme-grid");
+  if (!grid) return;
+  grid.innerHTML = SCHEMES.map((s) => {
+    const tok = schemeTokens(s.id);
+    return `<button type="button" class="scheme-opt" data-scheme-id="${s.id}" aria-pressed="${s.id === scheme}"
+      style="background:${tok.paper};color:${tok.ink};--opt-ink:${tok.ink}">
+      <span class="swatches" aria-hidden="true">${tok.swatches.map((c) => `<span style="background:${c}"></span>`).join("")}</span>
+      <span>${esc(s.id === "paper" ? "Giấy" : s.id === "newsprint" ? "Báo in" : s.id === "moss" ? "Rêu" : s.id === "porcelain" ? "Sứ" : s.id === "midnight" ? "Nửa đêm" : s.id === "ink" ? "Mực" : s.id === "plum" ? "Mận" : "Rừng")}</span>
+    </button>`;
+  }).join("");
+  grid.onclick = (e) => {
+    const btn = e.target.closest("[data-scheme-id]");
+    if (!btn) return;
+    applyScheme(btn.dataset.schemeId);
+    paintSchemes();
+  };
+}
+
+/* ---------- confirm ---------- */
+
+let confirmResolve = null;
+let confirmWord = "";
+
+function askConfirm({ title, body, okLabel = t("common.delete"), word = "" }) {
+  $("#confirm-title").textContent = title;
+  $("#confirm-body").textContent = body;
+  $("#confirm-ok").textContent = okLabel;
+  confirmWord = word;
+  const wrap = $("#confirm-word-wrap");
+  wrap.hidden = !word;
+  $("#confirm-word-error").hidden = true;
+  $("#confirm-word-label").textContent = word ? t("me.unpairConfirm").replace("HUỶ", word) : "";
+  const input = $("#confirm-form").elements.word;
+  input.value = "";
+  input.required = Boolean(word);
+  input.placeholder = word;
+  const dlg = $("#confirm-dialog");
+  dlg.showModal();
+  if (window.matchMedia("(min-width: 620px)").matches) (word ? input : $("#confirm-ok")).focus();
+  return new Promise((resolve) => {
+    confirmResolve = resolve;
+  });
+}
+
+$("#confirm-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (confirmWord) {
+    const typed = $("#confirm-form").elements.word.value.trim().toUpperCase();
+    if (typed !== confirmWord.toUpperCase()) {
+      $("#confirm-form").elements.word.setAttribute("aria-invalid", "true");
+      const err = $("#confirm-word-error");
+      err.textContent = t("common.requiredWord");
+      err.hidden = false;
+      return;
+    }
+  }
+  $("#confirm-dialog").close();
+  if (confirmResolve) confirmResolve(true);
+  confirmResolve = null;
+});
+
+$("#confirm-dialog").addEventListener("close", () => {
+  if (confirmResolve) confirmResolve(false);
+  confirmResolve = null;
+});
+
+/* ---------- state / boot ---------- */
+
+async function loadState() {
+  const data = await api("/api/state");
+  me = data.me;
+  settings = data.settings;
+  couple = data.couple;
+}
+
+async function refreshStateAndRender() {
+  await loadState();
+  await render();
+}
+
+async function boot() {
+  try {
+    me = await api("/api/me");
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) renderSession();
+    else fail(err);
+    return;
+  }
+  booted = true;
+  setChrome();
+  if (me.deleted) return render();
+  if (!me.consent) return render();
+  await loadState();
+  view = viewFromHash();
+  await render();
+  analytics("app_open", { source: "pwa" });
+  flushQueue().then(() => { if (view === "home") refreshTimeline().catch(() => {}); });
+}
+
+/* ---------- timeline polling ---------- */
+
+// Three seconds while Home is on screen: the docs' realtime target, without a socket for two people.
+let pollTimer = null;
+let stateTick = 0;
+
+function poll() {
+  if (document.visibilityState !== "visible") return;
+  if (view === "home" && booted && me?.consent && !me?.deleted) {
+    if (navigator.onLine) refreshTimeline().catch(() => {});
+    // Couple state changes (accept, unpair, partner deletes) are rare; checking every ~15s is plenty.
+    if (++stateTick % 5 === 0) {
+      api("/api/state").then((data) => {
+        const changed = data.couple?.state !== couple?.state || data.couple?.partner?.name !== couple?.partner?.name;
+        me = data.me;
+        settings = data.settings;
+        couple = data.couple;
+        if (changed) render();
+        else refreshStreakChip();
+      }).catch(() => {});
+    }
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") poll();
+});
+window.addEventListener("online", () => {
+  flushQueue().then(() => {
+    if (view === "home") render();
+    else if (view === "me") viewMe();
+  });
+});
+window.addEventListener("offline", () => { if (view === "home") render(); });
+window.addEventListener("hashchange", () => {
+  const next = viewFromHash();
+  if (next !== view && booted && me?.consent) setView(next, { push: false });
+});
+
+/* ---------- wiring ---------- */
+
+$("#nav-me").onclick = () => {
+  if (booted && me?.consent) setView("me");
+};
+$("#home-link").onclick = (e) => {
+  if (!booted) return;
+  e.preventDefault();
+  if (me?.consent) setView("home");
+};
+for (const b of $$("[data-tab]")) {
+  b.onclick = () => {
+    // The Recap tab always opens on the latest finished week; an explicit older week is a choice made
+    // inside the screen and does not stick across visits.
+    if (b.dataset.tab === "recap" && view !== "recap") recapWeek = null;
+    setView(b.dataset.tab);
+  };
+}
+for (const b of $$("[data-close]")) {
+  b.onclick = () => $("#" + b.dataset.close)?.close();
+}
+
+// Backdrop tap closes a dialog. Track where the press started so a drag that ends over the backdrop
+// does not close it.
+let pressedBackdrop = null;
+document.addEventListener("pointerdown", (e) => {
+  const d = e.target;
+  if (!(d instanceof HTMLDialogElement)) { pressedBackdrop = null; return; }
+  const r = d.getBoundingClientRect();
+  pressedBackdrop = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom ? d : null;
+});
+document.addEventListener("click", (e) => {
+  if (pressedBackdrop && e.target === pressedBackdrop) pressedBackdrop.close();
+  pressedBackdrop = null;
+});
+
+applyScheme(scheme, false);
+paintStaticCopy();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+const bootPath = location.pathname;
+
+(async () => {
+  if (bootPath.startsWith("/i/")) {
+    const token = bootPath.slice(3);
+    await bootInvite(token);
+    return;
+  }
+  await boot();
+  pollTimer = setInterval(poll, 3000);
+})();
+
+/* ---------- invite link ---------- */
+
+async function bootInvite(token) {
+  if (!/^[0-9a-f]{32,128}$/i.test(token)) {
+    renderInvite({ valid: false, reason: "invite invalid", inviter: { name: "" }, mine: false }, token);
+    return;
+  }
+  try {
+    me = await api("/api/me");
+  } catch (err) {
+    return fail(err);
+  }
+  booted = true;
+  if (me.deleted) return render();
+  if (!me.consent) {
+    // Consent first; the link stays in the path, so after consent the accept screen returns.
+    viewConsent();
+    const original = $("#consent-go").onclick;
+    $("#consent-go").onclick = async () => {
+      await original();
+      if (me?.consent) bootInvite(token);
+    };
+    return;
+  }
+  await loadState();
+  let info;
+  try {
+    info = await api(`/api/invites/${encodeURIComponent(token)}`);
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 404 || err.status === 422)) {
+      return renderInvite({ valid: false, reason: "invite invalid", inviter: { name: "" }, mine: false }, token);
+    }
+    return fail(err);
+  }
+  renderInvite(info, token);
+}
+
+function renderInvite(info, token) {
+  setChrome();
+  // The invite screen is a full-page confirmation, not one of the four tabs.
+  $("#tabbar").hidden = true;
+  if (!info.valid) {
+    const reasonKey =
+      info.reason === "invite expired" ? "invite.expired"
+      : info.reason === "invite used" ? "invite.used"
+      : info.reason === "cannot pair with yourself" ? "invite.self"
+      : info.reason === "you are already paired" ? "invite.pairedMe"
+      : info.reason === "inviter paired" || info.reason === "inviter unavailable" ? "invite.pairedThem"
+      : info.reason === "already joined" ? "invite.alreadyJoined"
+      : "invite.invalid";
+    app.innerHTML = `<div class="stack" style="margin-top:var(--sp-5)">
+      <div class="card stack">
+        <p class="muted">${esc(t(reasonKey))}</p>
+        <button type="button" class="btn btn-primary" id="to-home">${esc(t("invite.openHome"))}</button>
+      </div>
+    </div>`;
+    $("#to-home").onclick = () => { history.replaceState(null, "", "/"); location.reload(); };
+    return;
+  }
+  app.innerHTML = `<div class="stack" style="margin-top:var(--sp-5)">
+    <h1>${esc(t("invite.acceptTitle", { name: info.inviter.name }))}</h1>
+    <div class="card stack">
+      <p>${esc(t("invite.acceptBody"))}</p>
+      <div class="row">
+        <button type="button" class="btn btn-primary" id="accept">${esc(t("invite.accept"))}</button>
+        <button type="button" class="btn btn-quiet" id="later">${esc(t("invite.later"))}</button>
+      </div>
+    </div>
+  </div>`;
+  $("#later").onclick = () => { history.replaceState(null, "", "/"); location.reload(); };
+  $("#accept").onclick = async () => {
+    const btn = $("#accept");
+    btn.disabled = true;
+    try {
+      const res = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: "POST", body: "{}" });
+      history.replaceState(null, "", "/");
+      toast(t("invite.success"));
+      await boot();
+      if (res.partner) toast(t("invite.pairTitle", { name: res.partner.name }));
+    } catch (err) {
+      btn.disabled = false;
+      fail(err);
+    }
+  };
+}
+</script>
+</body>
+</html>

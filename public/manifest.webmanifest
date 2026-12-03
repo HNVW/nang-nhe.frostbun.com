@@ -1,0 +1,16 @@
+{
+  "name": "Nặng Nhẹ",
+  "short_name": "Nặng Nhẹ",
+  "description": "Nhật ký chuyện nhỏ của hai người — vui, riêng tư, có cấu trúc.",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f9f6f2",
+  "theme_color": "#f9f6f2",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
