@@ -180,8 +180,9 @@ Khi một người bấm unpair:
 
 ## BR-12 — Sinh recap
 
-- Chạy **thứ 2 00:05 giờ VN** cho tuần trước (T2–CN).
-- Điều kiện: ≥ **3 ngày** có log trong tuần; nếu không → trạng thái "chưa đủ dữ liệu".
+- Tab Recap mở ở **tuần hiện tại** (T2–CN, UTC+7), cộng dồn từ thứ 2 đến hết hôm nay; số ngày chia cho số ngày đã trôi qua, chưa kết thúc thì không chốt.
+- Tuần đã kết thúc đọc từ snapshot (cron **thứ 2 00:05 giờ VN** chốt tuần trước); điều kiện ≥ **3 ngày** có log, nếu không → "chưa đủ dữ liệu".
+- Card share chỉ mở khi tuần đang xem có ≥ 3 ngày có log.
 - Câu đùa: chọn từ bộ template có sẵn (không gọi AI — cost = 0, tránh nội dung sai).
 - Recap chỉ tồn tại trong phạm vi couple, không public.
 

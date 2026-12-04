@@ -129,11 +129,11 @@
 
 | Thành phần | Ghi chú |
 |---|---|
-| Tuần (T2–CN) | Chọn tuần trước |
+| Tuần (T2–CN) | Tuần hiện tại, cộng dồn đến hôm nay; ← / → xem tuần khác |
 | 3 chỉ số | Số ngày cùng log · so sánh · câu đùa |
 | Nút "Chia sẻ" | Mở share sheet |
 
-**Trạng thái:** < 3 ngày dữ liệu → "Chưa đủ dữ liệu".
+**Trạng thái:** tuần đã kết thúc mà < 3 ngày dữ liệu → "Chưa đủ dữ liệu"; tuần đang chạy → hiện số cộng dồn, card khoá tới khi đủ 3 ngày.
 
 ---
 

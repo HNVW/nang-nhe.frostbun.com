@@ -842,11 +842,13 @@ on("GET", "/api/recap", async ({ env, email, url }) => {
   const { couple, members, partner } = active;
   const today = vnDate(now());
   const thisWeek = weekStart(today);
-  const lastWeek = addDays(thisWeek, -7);
   const asked = url.searchParams.get("week");
-  const week = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? weekStart(asked) : lastWeek;
-  // Only a week that has ended can be recapped; asking for "this week" is refused rather than half-answered.
-  if (week >= thisWeek) return error("week not finished", 422);
+  // The tab opens on the week in progress and aggregates it to today; finished weeks stay reachable.
+  const week = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? weekStart(asked) : thisWeek;
+  if (week > thisWeek) return error("week not finished", 422);
+  const finished = week < thisWeek;
+  const dow = new Date(`${today}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+  const daysElapsed = finished ? 7 : ((dow + 6) % 7) + 1;
   const pairWeek = weekStart(vnDate(couple.paired_at));
   // The client paints the week nav before it branches on `ready`, so every response carries the week it
   // describes, not just the ones with figures.
@@ -854,8 +856,10 @@ on("GET", "/api/recap", async ({ env, email, url }) => {
     return json({
       locked: false,
       ready: false,
+      current: !finished,
       weekStart: week,
       weekEnd: addDays(week, 6),
+      daysElapsed,
       daysActive: 0,
       daysBoth: 0,
       mine: 0,
@@ -863,13 +867,14 @@ on("GET", "/api/recap", async ({ env, email, url }) => {
       streakMax: 0,
       reason: "before pair",
       prevWeek: null,
-      nextWeek: week < lastWeek ? addDays(week, 7) : null,
+      nextWeek: finished ? addDays(week, 7) : null,
     });
   }
 
-  // Settle through the week's last day so its streak figures are the recorded ones, not a re-count.
+  // Settle through the week's last day so a finished week's streak figures are the recorded ones, not a
+  // re-count. The current week is not settled: it is read live, to today.
   const lastDay = addDays(week, 6);
-  if (lastDay < today) await settleCouple(env, couple, members, lastDay);
+  if (finished) await settleCouple(env, couple, members, lastDay);
 
   const start = dayStartUtc(week);
   const end = dayStartUtc(addDays(week, 7));
@@ -905,9 +910,13 @@ on("GET", "/api/recap", async ({ env, email, url }) => {
   await logEvent(env, email, "recap_viewed", { week });
   return json({
     locked: false,
+    // Three active days is what the card needs; the current week shows its running totals below that,
+    // a finished week shows the not-enough-data state instead.
     ready: daysActive >= 3,
+    current: !finished,
     weekStart: week,
     weekEnd: addDays(week, 6),
+    daysElapsed,
     daysActive,
     daysBoth,
     mine,
@@ -916,7 +925,7 @@ on("GET", "/api/recap", async ({ env, email, url }) => {
     streakMax: best,
     joke: t(`push.joke${(hash32(couple.id + week) % JOKE_COUNT) + 1}`),
     prevWeek: week > pairWeek ? addDays(week, -7) : null,
-    nextWeek: week < lastWeek ? addDays(week, 7) : null,
+    nextWeek: finished && addDays(week, 7) <= thisWeek ? addDays(week, 7) : null,
   });
 });
 

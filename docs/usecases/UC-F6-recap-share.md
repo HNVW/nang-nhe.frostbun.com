@@ -17,17 +17,17 @@
 | | |
 |---|---|
 | **Actor** | User `PAIRED` |
-| **Tiền điều kiện** | Tuần trước có ≥ 3 ngày có log |
+| **Tiền điều kiện** | Tuần đang xem có log (tuần hiện tại: từ thứ 2 đến hôm nay) |
 | **Hậu điều kiện** | Không thay đổi dữ liệu |
 | **BR** | BR-12 |
 
 **Luồng chính**
 
 1. User mở tab **Recap**.
-2. Hệ thống xác định tuần trước (T2–CN, UTC+7) và lấy `WEEKLY_RECAP`:
-   - Nếu chưa có → tính từ `STREAK_SNAPSHOT` + `EVENT` + `REACTION`.
+2. Hệ thống lấy **tuần hiện tại** (T2–CN, UTC+7), cộng dồn từ thứ 2 đến hết hôm nay; các tuần đã kết thúc vẫn xem lại được bằng nút ← / →.
+   - Nếu chưa có `WEEKLY_RECAP` → tính từ `STREAK_SNAPSHOT` + `EVENT` + `REACTION`.
 3. Hiển thị:
-   - **Số ngày cả 2 cùng log** / 7.
+   - **Số ngày cả 2 cùng log** / số ngày đã trôi qua (tuần đã kết thúc thì / 7).
    - **So sánh** số lần giữa 2 người (nếu bật — UC-F6-03).
    - **1 câu nhận xét vui** chọn từ bộ template.
    - Nút **"Chia sẻ"**.
@@ -35,9 +35,10 @@
 
 **Luồng thay thế**
 
-- **A1 — < 3 ngày dữ liệu:** hiển thị *"Tuần này hơi ít dữ liệu để khoe."* + CTA log; **không** tạo card.
+- **A1 — < 3 ngày dữ liệu trong tuần đã kết thúc:** hiển thị *"Tuần này hơi ít dữ liệu để khoe."*; **không** tạo card.
+- **A1b — Tuần chưa kết thúc, < 3 ngày:** vẫn hiện số đang cộng dồn, nút chia sẻ thay bằng dòng *"Cần N ngày nữa có log để mở khoá card."*
 - **A2 — `SOLO`:** tab **khoá** + CTA ghép đôi (Q36).
-- **A3 — Chọn tuần khác:** cho xem lại recap các tuần trước (nếu đã tạo).
+- **A3 — Chọn tuần khác:** nút ← / → đi qua từng tuần từ tuần ghép đôi đến tuần hiện tại; không xem được tuần sau tuần hiện tại.
 
 **Ngoại lệ**
 

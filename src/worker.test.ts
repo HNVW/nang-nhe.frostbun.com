@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 import worker, { type Env } from "./index";
+import { addDays, vnDate, weekStart } from "./core";
 
 class Stmt {
   constructor(
@@ -442,7 +443,20 @@ describe("streak", () => {
 
 describe("recap", () => {
   let env: Env;
-  beforeEach(async () => { env = makeEnv(); await pair(env); await backdatePair(env, 21); });
+  let today: string;
+  beforeEach(async () => {
+    env = makeEnv();
+    await pair(env);
+    await backdatePair(env, 21);
+    today = vnDate(Date.now());
+  });
+
+  type Recap = {
+    locked: boolean; ready: boolean; current: boolean; reason?: string;
+    weekStart: string; weekEnd: string; daysElapsed: number; daysActive: number; daysBoth: number;
+    mine: number; partner: number; compare: boolean; streakMax: number; joke: string;
+    prevWeek: string | null; nextWeek: string | null;
+  };
 
   async function seedWeek(weekStartDate: string, days: number[]) {
     const db = raw(env);
@@ -457,26 +471,63 @@ describe("recap", () => {
   }
 
   test("a finished week with three active days is ready", async () => {
-    const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
-    const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
-    const monday = new Date(Date.parse(`${today}T00:00:00Z`) - ((dow + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
-    const lastMonday = new Date(Date.parse(`${monday}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
-    await seedWeek(lastMonday, [0, 1, 2]);
-    const recap = await body<{ ready: boolean; daysActive: number; daysBoth: number; joke: string; compare: boolean }>(await call(env, A, "/api/recap"));
+    const monday = weekStart(today);
+    await seedWeek(addDays(monday, -7), [0, 1, 2]);
+    const recap = await body<Recap>(await call(env, A, `/api/recap?week=${addDays(monday, -7)}`));
     expect(recap.ready).toBe(true);
+    expect(recap.current).toBe(false);
     expect(recap.daysActive).toBe(3);
     expect(recap.daysBoth).toBe(3);
     expect(typeof recap.joke).toBe("string");
     expect(recap.compare).toBe(true);
+    expect(recap.daysElapsed).toBe(7);
+  });
+
+  test("the tab opens on the week in progress, aggregated to today", async () => {
+    const monday = weekStart(today);
+    // Monday through today, inclusive, is all the current week has so far.
+    const todayIdx = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7;
+    await seedWeek(monday, [0, 1, todayIdx]);
+    const recap = await body<Recap>(await call(env, A, "/api/recap"));
+    expect(recap.weekStart).toBe(monday);
+    expect(recap.current).toBe(true);
+    expect(recap.daysElapsed).toBe(todayIdx + 1);
+    expect(recap.daysActive).toBe(3);
+    expect(recap.daysBoth).toBe(3);
+    expect(recap.nextWeek).toBeNull(); // nothing after the week in progress
+    expect(recap.prevWeek).not.toBeNull(); // the pair started three weeks ago
+  });
+
+  test("the current week is not ready before three active days, and the card stays locked", async () => {
+    await seedWeek(weekStart(today), [0]);
+    const recap = await body<Recap>(await call(env, A, "/api/recap"));
+    expect(recap.current).toBe(true);
+    expect(recap.ready).toBe(false);
+    expect(recap.daysActive).toBe(1);
+  });
+
+  test("a finished week navigates forward into the current one and back again", async () => {
+    const monday = weekStart(today);
+    const lastMonday = addDays(monday, -7);
+    await seedWeek(lastMonday, [0, 1, 2]);
+    const finished = await body<Recap>(await call(env, A, `/api/recap?week=${lastMonday}`));
+    expect(finished.current).toBe(false);
+    expect(finished.nextWeek).toBe(monday);
+    const current = await body<Recap>(await call(env, A, `/api/recap?week=${finished.nextWeek}`));
+    expect(current.weekStart).toBe(monday);
+    expect(current.current).toBe(true);
+    expect(current.nextWeek).toBeNull();
+    expect(current.prevWeek).toBe(lastMonday);
+  });
+
+  test("a week after this one is refused", async () => {
+    const next = addDays(weekStart(today), 7);
+    expect((await call(env, A, `/api/recap?week=${next}`)).status).toBe(422);
   });
 
   test("the comparison can be turned off per viewer", async () => {
     await call(env, A, "/api/settings", { method: "PATCH", body: JSON.stringify({ recapCompare: false }) });
-    const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
-    const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
-    const monday = new Date(Date.parse(`${today}T00:00:00Z`) - ((dow + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
-    const lastMonday = new Date(Date.parse(`${monday}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
-    await seedWeek(lastMonday, [0, 1, 2]);
+    await seedWeek(weekStart(today), [0, 1, 2]);
     const a = await body<{ compare: boolean }>(await call(env, A, "/api/recap"));
     const b = await body<{ compare: boolean }>(await call(env, B, "/api/recap"));
     expect(a.compare).toBe(false);
@@ -491,16 +542,20 @@ describe("recap", () => {
 
   test("a week before the pair still names its dates", async () => {
     // The client paints the week nav before it reads `ready`, so a bare `reason` left it on a skeleton.
+    // A couple paired today has no finished week at all: the tab opens on the current one.
     const fresh = makeEnv();
     await pair(fresh);
-    const res = await call(fresh, A, "/api/recap");
+    const res = await call(fresh, A, `/api/recap?week=${addDays(weekStart(vnDate(Date.now())), -7)}`);
     expect(res.status).toBe(200);
-    const recap = await body<{ ready: boolean; reason: string; weekStart: string; weekEnd: string }>(res);
+    const recap = await body<{ ready: boolean; current: boolean; reason: string; weekStart: string; weekEnd: string; nextWeek: string | null }>(res);
     expect(recap.ready).toBe(false);
+    expect(recap.current).toBe(false);
     expect(recap.reason).toBe("before pair");
     expect(recap.weekStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(recap.weekEnd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(Date.parse(recap.weekEnd) - Date.parse(recap.weekStart)).toBe(6 * 86_400_000);
+    // Forward lands on the week they paired in, which is the one now in progress.
+    expect(recap.nextWeek).toBe(weekStart(vnDate(Date.now())));
   });
 });
 

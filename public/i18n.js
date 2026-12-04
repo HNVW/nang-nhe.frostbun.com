@@ -105,6 +105,8 @@ const T = {
   "recap.cardFooter": "Nặng Nhẹ — chuyện nhỏ, đáng ghi lại.",
   "recap.cardFail": "Không vẽ được card. Thử lại nhé.",
   "recap.loadFail": "Không tải được recap lúc này.",
+  "recap.inProgress": "Tuần này đang chạy — còn {left} ngày.",
+  "recap.needThree": "Cần {n} ngày nữa có log để mở khoá card.",
   "recap.streakMax": "Streak cao nhất tuần",
 
   "me.title": "Tôi",

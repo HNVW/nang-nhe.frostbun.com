@@ -18,7 +18,7 @@ Access là đăng nhập, D1 là dữ liệu, Web Push cho nhắc nhở, cron c�
 | Timeline | `GET /api/timeline` | Scope `all` = cặp đang active (shared của cả hai + private của mình); `mine` = mọi log của mình. Cursor theo `logged_at`. Client hỏi mỗi 3 giây khi tab hiển thị. |
 | Reaction | `PUT·DELETE /api/events/:id/reaction` | 8 emoji cố định, một reaction/người/log, chọn lại emoji cũ = bỏ. |
 | Streak | `GET /api/streak`, cron 23:59 VN | Ngày UTC+7, cả hai cùng có ≥1 log shared thì +1; snapshot thắng event khi đọc, nên xoá hôm sau không đổi lịch sử. Ngày thiếu được chốt bù khi đọc (idempotent). |
-| Recap | `GET /api/recap` | Tuần T2–CN đã kết thúc, ≥3 ngày có log; câu đùa chọn theo seed `couple+tuần`. Card PNG 1080×1350 vẽ ở client, chỉ có "Bạn/Người ấy", số ngày và tỉ số tương đối. |
+| Recap | `GET /api/recap` | Mặc định tuần hiện tại (T2–CN), cộng dồn đến hôm nay; `?week=` xem tuần đã kết thúc. ≥3 ngày có log mới mở card; câu đùa chọn theo seed `couple+tuần`. Card PNG 1080×1350 vẽ ở client, chỉ có "Bạn/Người ấy", số ngày và tỉ số tương đối. |
 | Nhắc nhở | cron mỗi giờ | Khung giờ và tần suất của từng người; bỏ qua nếu vừa log trong `interval_hours`; tối đa `max_per_day`; bị kẹp theo số slot thực của khung giờ. |
 | Reaction push | `notifyReaction` | Tắt được; không gửi 22h–08h; từ push thứ 4 trong ngày thì gộp một digest lúc 21:00. |
 | Unpair / xoá | `/api/couple/unpair`, `/api/logs`, `/api/account` | Unpair idempotent, mất quyền xem ngay, reaction giữa hai người bị xoá. Xoá tài khoản để lại tombstone nên không thể đăng nhập lại; purge cứng sau 30 ngày. |

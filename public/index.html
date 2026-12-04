@@ -987,8 +987,8 @@ async function viewStreak() {
 // Shape every answer before anything reads it: a failed load, an HTML login page that parses to null, or
 // a partial payload must land on a message instead of throwing mid-paint and freezing the skeleton.
 const emptyRecap = () => ({
-  locked: false, ready: false, reason: "",
-  weekStart: null, weekEnd: null, daysBoth: 0, mine: 0, partner: 0,
+  locked: false, ready: false, current: true, reason: "",
+  weekStart: null, weekEnd: null, daysElapsed: 7, daysBoth: 0, mine: 0, partner: 0,
   compare: false, streakMax: 0, joke: "", prevWeek: null, nextWeek: null,
 });
 
@@ -1020,16 +1020,23 @@ async function viewRecap() {
     <button type="button" class="btn btn-quiet" id="week-next" ${recap.nextWeek ? "" : "disabled"}>${esc(t("recap.next"))} →</button>
   </div>`;
 
-  if (!recap.ready) {
-    const beforePair = recap.reason === "before pair";
+  const beforePair = recap.reason === "before pair";
+  if (beforePair) {
     app.innerHTML = `<div class="page-head"><h1>${esc(t("recap.title"))}</h1></div>
       ${nav}
       <div class="card stack" style="margin-top:var(--sp-3)">
-        <p style="font-weight:600">${esc(beforePair ? t("recap.beforePair") : t("recap.notReady"))}</p>
-        ${beforePair ? "" : `<p class="muted">${esc(t("recap.notReadyHint"))}</p>`}
-        <button type="button" class="btn btn-primary" id="recap-log">${esc(t("home.emptyCta"))}</button>
+        <p style="font-weight:600">${esc(t("recap.beforePair"))}</p>
+      </div>`;
+  } else if (!recap.ready && !recap.current) {
+    app.innerHTML = `<div class="page-head"><h1>${esc(t("recap.title"))}</h1></div>
+      ${nav}
+      <div class="card stack" style="margin-top:var(--sp-3)">
+        <p style="font-weight:600">${esc(t("recap.notReady"))}</p>
+        <p class="muted">${esc(t("recap.notReadyHint"))}</p>
       </div>`;
   } else {
+    // The current week has no finished week yet, so its figures are a running total: the denominator is
+    // the days elapsed, not 7, and the card waits for three active days like a finished week does.
     const max = Math.max(recap.mine, recap.partner, 1);
     const bar = (n, partner) => `<div class="bar" data-partner="${partner}"><span style="width:${Math.round((n / max) * 100)}%"></span></div>`;
     app.innerHTML = `<div class="page-head"><h1>${esc(t("recap.title"))}</h1></div>
@@ -1037,21 +1044,24 @@ async function viewRecap() {
       <div class="card" style="margin-top:var(--sp-3)">
         <div class="recap-hero">
           <div class="recap-days num">${recap.daysBoth}</div>
-          <div class="muted">${esc(t("recap.days"))} · /7</div>
+          <div class="muted">${esc(t("recap.days"))} · /${recap.current ? recap.daysElapsed : 7}</div>
         </div>
+        ${recap.current ? `<p class="inline-note">${esc(t("recap.inProgress", { left: 7 - recap.daysElapsed }))}</p>` : ""}
         ${recap.compare ? `<div class="compare">
           <div class="compare-row"><div class="compare-label"><span>${esc(t("recap.you"))}</span><span class="num">${recap.mine}</span></div>${bar(recap.mine, false)}</div>
           <div class="compare-row"><div class="compare-label"><span>${esc(t("recap.partner"))}</span><span class="num">${recap.partner}</span></div>${bar(recap.partner, true)}</div>
         </div>` : ""}
         <p class="joke" style="margin-top:var(--sp-4)">“${esc(recap.joke)}”</p>
         <p class="muted" style="margin-top:var(--sp-2)">${esc(t("recap.streakMax"))}: ${recap.streakMax}</p>
-        <button type="button" class="btn btn-primary btn-block" id="recap-share" style="margin-top:var(--sp-4)">${esc(t("recap.share"))}</button>
+        ${recap.ready
+          ? `<button type="button" class="btn btn-primary btn-block" id="recap-share" style="margin-top:var(--sp-4)">${esc(t("recap.share"))}</button>`
+          : `<p class="inline-note" style="margin-top:var(--sp-3); text-align:center">${esc(t("recap.needThree", { n: 3 - recap.daysActive }))}</p>`}
       </div>`;
-    $("#recap-share").onclick = () => openShare().catch(fail);
+    if (recap.ready) $("#recap-share").onclick = () => openShare().catch(fail);
   }
+  $("#recap-log")?.addEventListener("click", () => setView("home"));
   if (recap.prevWeek) $("#week-prev").onclick = () => { recapWeek = recap.prevWeek; viewRecap(); };
   if (recap.nextWeek) $("#week-next").onclick = () => { recapWeek = recap.nextWeek; viewRecap(); };
-  $("#recap-log")?.addEventListener("click", () => setView("home"));
 }
 
 /* ---------- share card ---------- */
