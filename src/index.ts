@@ -7,6 +7,8 @@ export interface Env {
 }
 
 import { buildPushPayload } from "@block65/webcrypto-web-push";
+// Push copy lives in the same dictionary as the UI: a notification is UI, and the Worker composes it.
+import { t } from "../public/i18n.js";
 import {
   addDays,
   computeStreak,
@@ -43,20 +45,9 @@ const URINE_COLORS = ["clear", "pale", "light", "yellow", "dark", "amber", "brow
 const STOOL_COLORS = ["brown", "dark-brown", "green", "yellow", "black", "red"];
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
-const REMINDERS = [
-  "Hôm nay chưa thấy gì. Người ấy đang chờ đấy.",
-  "Nặng Nhẹ gọi. Bạn quên gì không?",
-  "Một cú chạm thôi, đừng để streak buồn.",
-  "Log đi, vinh quang đang đợi.",
-  "Nhà vệ sinh gọi. Nghe máy không?",
-];
-const JOKES = [
-  "Hai bạn đang rất đều. Rất đáng nể.",
-  "Một tuần vững vàng, không ai bỏ lượt.",
-  "Streak không tự lớn, nhưng hai bạn thì có.",
-  "Đều như vắt chanh. Xin chúc mừng.",
-  "Cứ thế này thì bảng thành tích phải mở rộng.",
-];
+// Reminder and joke lines are picked by hash; index + 1 is the dictionary key (`push.reminder1` …).
+const REMINDER_COUNT = 5;
+const JOKE_COUNT = 5;
 
 const routes: { method: string; re: RegExp; fn: Handler }[] = [];
 function on(method: string, path: string, fn: Handler) {
@@ -906,7 +897,7 @@ on("GET", "/api/recap", async ({ env, email, url }) => {
     partner: partnerCount,
     compare: Boolean(settings.recap_compare),
     streakMax: best,
-    joke: JOKES[hash32(couple.id + week) % JOKES.length],
+    joke: t(`push.joke${(hash32(couple.id + week) % JOKE_COUNT) + 1}`),
     prevWeek: week > pairWeek ? addDays(week, -7) : null,
     nextWeek: week < lastWeek ? addDays(week, 7) : null,
   });
@@ -995,7 +986,7 @@ on("DELETE", "/api/push/subscribe", async ({ req, env, email }) => {
 
 on("POST", "/api/push/test", async ({ env, email }) => {
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) return error("push not configured", 409);
-  const sent = await sendPush(env, [email], "Nặng Nhẹ", "Thông báo đang chạy ổn.", "/");
+  const sent = await sendPush(env, [email], t("push.title"), t("push.testBody"), "/");
   return json({ sent });
 });
 
@@ -1055,7 +1046,7 @@ async function notifyReaction(env: Env, owner: string, actorName: string, emoji:
       .run();
     return;
   }
-  const sent = await sendPush(env, [owner], "Nặng Nhẹ", `${actorName} vừa thả ${emoji} vào log của bạn`, `/?event=${eventId}`);
+  const sent = await sendPush(env, [owner], t("push.title"), t("push.reaction", { name: actorName, emoji }), `/?event=${eventId}`);
   if (sent) {
     await env.DB.prepare("INSERT INTO notifications (id, user_id, slot, sent_at) VALUES (?, ?, 'reaction', ?)")
       .bind(uuid(), owner, now())
@@ -1136,8 +1127,8 @@ const reactionDigest = async (env: Env) => {
     const sent = await sendPush(
       env,
       [row.user_id],
-      "Nặng Nhẹ",
-      `Hôm nay người ấy đã thả ${row.n} phản ứng. Vào xem nhé.`,
+      t("push.title"),
+      t("push.reactionDigest", { n: row.n }),
       "/",
     );
     if (sent) {
@@ -1187,8 +1178,8 @@ const sendReminders = async (env: Env) => {
       ).bind(s.user_id).first<{ logged_at: string }>();
       if (last && Date.now() - Date.parse(last.logged_at) < s.interval_hours * 3_600_000) continue;
 
-      const body = REMINDERS[hash32(s.user_id + today + slotHour) % REMINDERS.length];
-      const sent = await sendPush(env, [s.user_id], "Nặng Nhẹ", body, "/");
+      const body = t(`push.reminder${(hash32(s.user_id + today + slotHour) % REMINDER_COUNT) + 1}`);
+      const sent = await sendPush(env, [s.user_id], t("push.title"), body, "/");
       if (sent) {
         await env.DB.prepare("INSERT INTO notifications (id, user_id, slot, sent_at) VALUES (?, ?, 'reminder', ?)")
           .bind(uuid(), s.user_id, now())
