@@ -57,7 +57,7 @@
   </button>
 </nav>
 
-<div class="toast" id="toast" role="status" hidden></div>
+<div class="toast" id="toast" role="status" popover="manual" hidden></div>
 
 <!-- Log detail / edit -->
 <dialog id="event-dialog" aria-labelledby="event-title">
@@ -106,7 +106,7 @@
     </div>
     <div class="dialog-foot">
       <button type="button" class="btn" data-close="confirm-dialog" data-copy="common.cancel"></button>
-      <button type="submit" class="btn btn-danger" id="confirm-ok">Xoá</button>
+      <button type="submit" class="btn btn-danger" id="confirm-ok" data-copy="common.delete"></button>
     </div>
   </form>
 </dialog>
@@ -118,6 +118,10 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const app = $("#app");
+// The typed confirmation words are checked by the Worker too (`src/index.ts` `DELETE /api/account`), so they
+// are protocol tokens, not copy: change them in both places or the request is rejected.
+const CONFIRM_DELETE = "XOÁ";
+const CONFIRM_UNPAIR = "HUỶ";
 const VN_MS = 7 * 3600_000;
 
 /* ---------- scheme ---------- */
@@ -212,8 +216,13 @@ function toast(text) {
   const el = $("#toast");
   el.textContent = text;
   el.hidden = false;
+  // A popover paints in the top layer, so a message stays visible over an open <dialog> and its scrim.
+  try { el.showPopover(); } catch {}
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => { el.hidden = true; }, 2600);
+  toast.timer = setTimeout(() => {
+    el.hidden = true;
+    try { if (el.matches(":popover-open")) el.hidePopover(); } catch {}
+  }, 2600);
 }
 
 function fail(err) {
@@ -410,7 +419,7 @@ async function render() {
 
 function viewSession() {
   app.innerHTML = `<p class="empty">${esc(t("error.session"))}</p>
-    <p class="empty" style="padding-top:0"><a class="btn" href="/cdn-cgi/access/login?redirect_url=${encodeURIComponent(location.href)}">Đăng nhập lại</a></p>`;
+    <p class="empty" style="padding-top:0"><a class="btn" href="/cdn-cgi/access/login?redirect_url=${encodeURIComponent(location.href)}">${esc(t("error.relogin"))}</a></p>`;
 }
 
 const viewDeleted = () => {
@@ -719,7 +728,7 @@ function eventHtml(e) {
   if (e.type === "stool" && e.bristolType) meta.push(`Bristol ${e.bristolType}`);
   if (color) meta.push(`<span><i class="swatch" style="background:${color.hex}"></i>${esc(color.label)}</span>`);
   if (e.urgency) meta.push(esc(t("log.urgency" + e.urgency)));
-  if (e.pain) meta.push("Đau");
+  if (e.pain) meta.push(esc(t("log.painYes")));
   const reactions = (e.reactions || []).map((r) =>
     `<button type="button" class="reaction-chip" data-react-emoji="${esc(r.emoji)}" data-mine="${r.mine}" ${e.pending ? "disabled" : ""}>${esc(r.emoji)}</button>`,
   ).join("");
@@ -824,7 +833,7 @@ function openEvent(event) {
       event.type === "stool" && event.bristolType ? [t("log.bristol"), `Bristol ${event.bristolType}`] : null,
       theirColor ? [t("log.color"), `<i class="swatch" style="background:${theirColor.hex}"></i>${esc(theirColor.label)}`] : null,
       event.urgency ? [t("log.urgency"), esc(t("log.urgency" + event.urgency))] : null,
-      event.pain !== null ? [t("log.pain"), esc(event.pain ? "Có" : "Không")] : null,
+      event.pain !== null ? [t("log.pain"), esc(event.pain ? t("common.yes") : t("common.no"))] : null,
       event.note ? [t("log.note"), esc(event.note)] : null,
     ].filter(Boolean);
     $("#event-body").innerHTML = `${header}
@@ -1371,11 +1380,11 @@ async function viewMe() {
       title: t("me.deleteTitle"),
       body: t("me.deleteBody"),
       okLabel: t("me.deleteAccount"),
-      word: "XOÁ",
+      word: CONFIRM_DELETE,
     });
     if (!ok) return;
     try {
-      await api("/api/account", { method: "DELETE", body: JSON.stringify({ confirm: "XOÁ" }) });
+      await api("/api/account", { method: "DELETE", body: JSON.stringify({ confirm: CONFIRM_DELETE }) });
       me = { ...me, deleted: true };
       await render();
     } catch (err) { fail(err); }
@@ -1386,7 +1395,7 @@ async function viewMe() {
         title: t("me.unpairTitle"),
         body: t("me.unpairBody"),
         okLabel: t("me.unpair"),
-        word: "HUỶ",
+        word: CONFIRM_UNPAIR,
       });
       if (!ok) return;
       try {
@@ -1405,7 +1414,7 @@ function paintSchemes() {
     return `<button type="button" class="scheme-opt" data-scheme-id="${s.id}" aria-pressed="${s.id === scheme}"
       style="background:${tok.paper};color:${tok.ink};--opt-ink:${tok.ink}">
       <span class="swatches" aria-hidden="true">${tok.swatches.map((c) => `<span style="background:${c}"></span>`).join("")}</span>
-      <span>${esc(s.id === "paper" ? "Giấy" : s.id === "newsprint" ? "Báo in" : s.id === "moss" ? "Rêu" : s.id === "porcelain" ? "Sứ" : s.id === "midnight" ? "Nửa đêm" : s.id === "ink" ? "Mực" : s.id === "plum" ? "Mận" : "Rừng")}</span>
+      <span>${esc(t("scheme." + s.id))}</span>
     </button>`;
   }).join("");
   grid.onclick = (e) => {
@@ -1429,7 +1438,7 @@ function askConfirm({ title, body, okLabel = t("common.delete"), word = "" }) {
   const wrap = $("#confirm-word-wrap");
   wrap.hidden = !word;
   $("#confirm-word-error").hidden = true;
-  $("#confirm-word-label").textContent = word ? t("me.unpairConfirm").replace("HUỶ", word) : "";
+  $("#confirm-word-label").textContent = word ? t("me.unpairConfirm", { word }) : "";
   const input = $("#confirm-form").elements.word;
   input.value = "";
   input.required = Boolean(word);

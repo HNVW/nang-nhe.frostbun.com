@@ -430,10 +430,13 @@ dialog::backdrop { background: var(--scrim); }
 .error { color: var(--danger); font-size: var(--text-sm); }
 [hidden] { display: none !important; }
 
-/* A toast sits above the tab bar, never under the home indicator. */
+/* A toast sits above the tab bar, never under the home indicator. It is a manual popover, so it also
+   paints in the top layer: a message stays readable while a <dialog> and its scrim are open. The UA
+   popover defaults (fixed, inset 0, margins) are reset here. */
 .toast {
   position: fixed; inset: auto var(--sp-4) calc(var(--tabbar) + env(safe-area-inset-bottom) + var(--sp-3));
-  z-index: 30; max-width: 420px; margin-inline: auto;
+  z-index: 30; width: fit-content; max-width: min(420px, calc(100vw - 2 * var(--sp-4)));
+  margin: 0 auto;
   padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm);
   background: var(--ink); color: var(--paper); font-size: var(--text-sm);
   box-shadow: var(--shadow-modal); text-align: center;

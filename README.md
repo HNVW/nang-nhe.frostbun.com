@@ -24,6 +24,7 @@ Access là đăng nhập, D1 là dữ liệu, Web Push cho nhắc nhở, cron c�
 | Unpair / xoá | `/api/couple/unpair`, `/api/logs`, `/api/account` | Unpair idempotent, mất quyền xem ngay, reaction giữa hai người bị xoá. Xoá tài khoản để lại tombstone nên không thể đăng nhập lại; purge cứng sau 30 ngày. |
 | Xuất dữ liệu | `POST /api/export-request` | Hàng đợi thủ công (Q32), một yêu cầu mở/người; cam kết 7 ngày làm việc. |
 | PWA | `public/manifest.webmanifest`, `public/sw.js` | Push, trang offline, precache manifest+icon (lý do ở chú thích trong `sw.js`). |
+| Phản hồi trong app | `public/index.html` (`toast`, `askConfirm`), `public/i18n.js` | Toast là `popover` nên vẫn đọc được khi một `<dialog>` đang mở. Không dùng `alert`/`confirm`/`prompt` của trình duyệt. Mọi chuỗi hiển thị đi qua `t()`; lỗi API ánh xạ qua `ERROR_KEYS`. |
 
 ## Cài đặt
 

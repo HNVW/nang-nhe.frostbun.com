@@ -174,6 +174,26 @@
 
 ---
 
+## 3b. Cách app hiển thị phản hồi (bắt buộc)
+
+Không dùng hộp thoại của trình duyệt (`alert`, `confirm`, `prompt`): chúng không theo bảng màu, không dịch
+được và chặn trang.
+
+| Cần gì | Dùng gì |
+|---|---|
+| Báo một việc đã xong, hoặc một lỗi | `toast(text)` trong `public/index.html` |
+| Hỏi trước một hành động phá huỷ | `askConfirm({ title, body, okLabel, word })` — hộp thoại của app, không phải `confirm()` |
+| Nội dung dài hơn một dòng | `<dialog>` trong `public/index.html`, style ở `public/app.css` |
+
+Toast là phần tử `popover`, nên nó vẫn nằm trên hộp thoại đang mở và lớp mờ của hộp thoại đó. Mọi chuỗi
+hiển thị cho người dùng lấy từ `public/i18n.js` qua `t()`; chữ xác nhận gõ tay (`XOÁ`, `HUỶ`) là token
+giao thức, kiểm ở cả client và Worker, nên khai báo một chỗ trong `index.html`.
+
+Hộp thoại xin quyền thông báo của trình duyệt (`Notification.requestPermission`) là UI duy nhất app không
+tự vẽ được.
+
+---
+
 ## 4. Checklist UI trước khi dev nhận
 
 - [ ] Mỗi màn hình có đủ 4 trạng thái
@@ -181,3 +201,4 @@
 - [ ] Mọi hành động phá huỷ có confirm
 - [ ] Tap target ≥ 44px
 - [ ] Text tiếng Việt có dấu đầy đủ, không hard-code trong component
+- [ ] Không gọi `alert`/`confirm`/`prompt`; phản hồi đi qua `toast()` và `askConfirm()`
