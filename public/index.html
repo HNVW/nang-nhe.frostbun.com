@@ -226,7 +226,7 @@ function toast(text) {
 }
 
 function fail(err) {
-  if (err instanceof ApiError && err.status === 401) return renderSession();
+  if (err instanceof ApiError && err.status === 401) return viewSession();
   toast(errorText(err));
 }
 
@@ -984,16 +984,33 @@ async function viewStreak() {
 
 /* ---------- recap ---------- */
 
+// Shape every answer before anything reads it: a failed load, an HTML login page that parses to null, or
+// a partial payload must land on a message instead of throwing mid-paint and freezing the skeleton.
+const emptyRecap = () => ({
+  locked: false, ready: false, reason: "",
+  weekStart: null, weekEnd: null, daysBoth: 0, mine: 0, partner: 0,
+  compare: false, streakMax: 0, joke: "", prevWeek: null, nextWeek: null,
+});
+
 async function viewRecap() {
   app.innerHTML = `<div class="page-head"><h1>${esc(t("recap.title"))}</h1></div>
     <div class="stack"><div class="skeleton" style="width:40%"></div><div class="skeleton" style="width:70%"></div></div>`;
+  let data;
   try {
-    recap = await api(`/api/recap${recapWeek ? `?week=${recapWeek}` : ""}`);
+    data = await api(`/api/recap${recapWeek ? `?week=${recapWeek}` : ""}`);
   } catch (err) { return fail(err); }
+  recap = data && typeof data === "object" ? { ...emptyRecap(), ...data } : emptyRecap();
   if (recap.locked) {
     app.innerHTML = `<div class="page-head"><h1>${esc(t("recap.title"))}</h1></div>
       <p class="empty">${esc(t("recap.locked"))}<br><button type="button" class="btn btn-primary" id="recap-invite">${esc(t("me.invite"))}</button></p>`;
     $("#recap-invite").onclick = () => setView("home");
+    return;
+  }
+  if (!recap.weekStart) {
+    // Nothing to describe: say so rather than leaving the skeleton up forever.
+    app.innerHTML = `<div class="page-head"><h1>${esc(t("recap.title"))}</h1></div>
+      <p class="empty">${esc(t("recap.loadFail"))}<br><button type="button" class="btn btn-primary" id="recap-retry">${esc(t("common.retry"))}</button></p>`;
+    $("#recap-retry").onclick = () => viewRecap();
     return;
   }
   const weekLabel = `${shortDate(recap.weekStart)} – ${shortDate(recap.weekEnd)}`;
@@ -1491,7 +1508,7 @@ async function boot() {
   try {
     me = await api("/api/me");
   } catch (err) {
-    if (err instanceof ApiError && err.status === 401) renderSession();
+    if (err instanceof ApiError && err.status === 401) viewSession();
     else fail(err);
     return;
   }

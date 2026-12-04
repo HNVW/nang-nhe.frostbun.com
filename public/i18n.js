@@ -104,6 +104,7 @@ const T = {
   "recap.cardDays": "ngày cùng log",
   "recap.cardFooter": "Nặng Nhẹ — chuyện nhỏ, đáng ghi lại.",
   "recap.cardFail": "Không vẽ được card. Thử lại nhé.",
+  "recap.loadFail": "Không tải được recap lúc này.",
   "recap.streakMax": "Streak cao nhất tuần",
 
   "me.title": "Tôi",
@@ -232,6 +233,7 @@ const T = {
   "common.close": "Đóng",
   "common.delete": "Xoá",
   "common.more": "Tải thêm",
+  "common.retry": "Thử lại",
   "common.requiredWord": "Gõ đúng chữ để xác nhận",
   "common.yes": "Có",
   "common.no": "Không",

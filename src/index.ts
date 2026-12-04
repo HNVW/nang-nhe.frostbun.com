@@ -848,7 +848,24 @@ on("GET", "/api/recap", async ({ env, email, url }) => {
   // Only a week that has ended can be recapped; asking for "this week" is refused rather than half-answered.
   if (week >= thisWeek) return error("week not finished", 422);
   const pairWeek = weekStart(vnDate(couple.paired_at));
-  if (week < pairWeek) return json({ ready: false, locked: false, weekStart: week, reason: "before pair" });
+  // The client paints the week nav before it branches on `ready`, so every response carries the week it
+  // describes, not just the ones with figures.
+  if (week < pairWeek) {
+    return json({
+      locked: false,
+      ready: false,
+      weekStart: week,
+      weekEnd: addDays(week, 6),
+      daysActive: 0,
+      daysBoth: 0,
+      mine: 0,
+      partner: 0,
+      streakMax: 0,
+      reason: "before pair",
+      prevWeek: null,
+      nextWeek: week < lastWeek ? addDays(week, 7) : null,
+    });
+  }
 
   // Settle through the week's last day so its streak figures are the recorded ones, not a re-count.
   const lastDay = addDays(week, 6);

@@ -488,6 +488,20 @@ describe("recap", () => {
     const res = await body<{ locked: boolean }>(await call(env, "c@test.vn", "/api/recap"));
     expect(res.locked).toBe(true);
   });
+
+  test("a week before the pair still names its dates", async () => {
+    // The client paints the week nav before it reads `ready`, so a bare `reason` left it on a skeleton.
+    const fresh = makeEnv();
+    await pair(fresh);
+    const res = await call(fresh, A, "/api/recap");
+    expect(res.status).toBe(200);
+    const recap = await body<{ ready: boolean; reason: string; weekStart: string; weekEnd: string }>(res);
+    expect(recap.ready).toBe(false);
+    expect(recap.reason).toBe("before pair");
+    expect(recap.weekStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(recap.weekEnd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(Date.parse(recap.weekEnd) - Date.parse(recap.weekStart)).toBe(6 * 86_400_000);
+  });
 });
 
 describe("settings and reminders", () => {
