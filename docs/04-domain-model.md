@@ -150,7 +150,7 @@ Một dòng/người, giữ cả cấu hình nhắc nhở lẫn hai công tắc 
 
 ### 2.10 `NOTIFICATION_LOG`
 
-Chỉ ghi **đã đẩy gì**, để đếm hạn mức trong ngày và gộp digest. Không chứa nội dung log, không chứa tên.
+Ghi **đã đẩy gì** và những lần đang giữ chờ digest. Không chứa nội dung log, không chứa tên.
 
 | Field | Kiểu | Ghi chú |
 |---|---|---|
@@ -159,7 +159,7 @@ Chỉ ghi **đã đẩy gì**, để đếm hạn mức trong ngày và gộp di
 | `slot` | text | `reaction`, `log`, `reminder` = đã gửi; `reaction_digest`, `log_digest` = đang giữ chờ digest |
 | `sent_at` | timestamptz | Lúc ghi nhận, không phải lúc người dùng mở |
 
-- Hạn mức tính trên `slot` của **cùng ngày VN**: tối đa 3 push trực tiếp/loại/ngày.
+- Không loại nào có hạn mức/ngày; bảng này chỉ để biết lần nào đã gửi, lần nào còn giữ.
 - Dòng `*_digest` được xoá sau khi digest gửi thành công; nếu push lỗi thì giữ lại để lần cron sau thử tiếp.
 - Dòng cũ hơn 30 ngày bị purge cùng lúc với log đã xoá.
 

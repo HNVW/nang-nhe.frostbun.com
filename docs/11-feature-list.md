@@ -48,7 +48,7 @@
 | D1 | Tên hiển thị | Lấy từ Google, sửa được trong Settings | Không thêm bước onboarding |
 | D2 | Purge sau khi xoá | Soft delete 30 ngày rồi purge cứng | Cho phép đối soát, vẫn đảm bảo xoá |
 | D3 | Streak giữa ngày | Hiện "chờ người ấy" thay vì cộng trước | Tránh streak ảo |
-| D4 | Reaction spam | Push ngay; quá 3 push/loại/ngày hoặc ngoài 22h–08h → gộp digest 08:00 hôm sau | Chống làm phiền |
+| D4 | Reaction spam | Push ngay mỗi reaction (đã chặn >10/phút); không hạn mức/ngày; ngoài 22h–08h → gộp digest 08:00 hôm sau | Chống làm phiền |
 | D5 | Số log/ngày | Không giới hạn; UI gộp khi >5 log/ngày | Không chặn hành vi thật |
 | D6 | Giới hạn note | 200 ký tự | Tránh lạm dụng & chi phí |
 | D7 | Thời hạn xử lý yêu cầu export | 7 ngày làm việc | Cam kết tối thiểu trong Privacy |

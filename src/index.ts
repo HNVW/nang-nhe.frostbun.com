@@ -1069,35 +1069,32 @@ const vnMinutesNow = (at = Date.now()) => {
   return d.getUTCHours() * 60 + d.getUTCMinutes();
 };
 
-// Quiet hours and the daily cap never drop a buzz: they hold it for the 08:00 digest instead.
-const PUSH_CAP = 3;
-
+// No daily cap on either kind: every buzz is delivered. Only quiet hours hold one back, as a digest row.
 async function notifyPartner(env: Env, owner: string, kind: "reaction" | "log", body: string, eventId: string) {
   const settings = await getSettings(env, owner);
   if (!(kind === "reaction" ? settings.react_enabled : settings.log_enabled)) return;
 
   const at = now();
-  const hold = () => env.DB.prepare("INSERT INTO notifications (id, user_id, slot, sent_at) VALUES (?, ?, ?, ?)")
-    .bind(uuid(), owner, `${kind}_digest`, at)
-    .run();
   const minutes = vnMinutesNow();
-  if (minutes < 8 * 60 || minutes >= 22 * 60) return hold();
+  if (minutes < 8 * 60 || minutes >= 22 * 60) {
+    await env.DB.prepare("INSERT INTO notifications (id, user_id, slot, sent_at) VALUES (?, ?, ?, ?)")
+      .bind(uuid(), owner, `${kind}_digest`, at)
+      .run();
+    return;
+  }
 
-  // The slot is reserved in the same statement that counts, so four logs arriving at once cannot all
-  // find the cap unspent. Losing the race is the same as being over it.
   const id = uuid();
-  const { meta } = await env.DB.prepare(
-    `INSERT INTO notifications (id, user_id, slot, sent_at)
-     SELECT ?, ?, ?, ?
-     WHERE (SELECT count(*) FROM notifications WHERE user_id = ? AND slot = ? AND sent_at >= ?) < ?`,
-  ).bind(id, owner, kind, at, owner, kind, dayStartUtc(vnDate(at)), PUSH_CAP).run();
-  if (!meta.changes) return hold();
-
+  await env.DB.prepare("INSERT INTO notifications (id, user_id, slot, sent_at) VALUES (?, ?, ?, ?)")
+    .bind(id, owner, kind, at)
+    .run();
   const sent = await sendPush(env, [owner], t("push.title"), body, `/?event=${eventId}`);
   if (!sent) {
-    // The slot was never delivered, so it must not keep counting against the cap.
+    // Undelivered: drop the record and hold it for the digest rather than pretending it was sent.
     await env.DB.prepare("DELETE FROM notifications WHERE id = ?").bind(id).run();
-    return hold();
+    await env.DB.prepare("INSERT INTO notifications (id, user_id, slot, sent_at) VALUES (?, ?, ?, ?)")
+      .bind(uuid(), owner, `${kind}_digest`, at)
+      .run();
+    return;
   }
   await logEvent(env, owner, "notification_sent", { slot: kind });
 }
@@ -1166,35 +1163,39 @@ on("DELETE", "/api/account", async ({ req, env, email }) => {
 // --- cron --------------------------------------------------------------------
 
 const sendDigests = async (env: Env) => {
-  // Held rows are retried until they land, so a failed push is not a lost buzz. The already-sent count
-  // reaches back to yesterday, because a 22:00–08:00 action is held for the morning after.
-  const since = dayStartUtc(addDays(vnDate(now()), -1));
+  // Only quiet hours and failed deliveries leave held rows, and they stay until they land, so a push
+  // failure costs a delay rather than a lost buzz.
   const { results: held } = await env.DB.prepare(
     "SELECT user_id, slot, count(*) AS n FROM notifications WHERE slot IN ('reaction_digest', 'log_digest') GROUP BY user_id, slot",
   ).all<{ user_id: string; slot: string; n: number }>();
-  const { results: sent } = await env.DB.prepare(
-    "SELECT user_id, slot, count(*) AS n FROM notifications WHERE sent_at >= ? AND slot IN ('reaction', 'log') GROUP BY user_id, slot",
-  ).bind(since).all<{ user_id: string; slot: string; n: number }>();
 
-  const sentCount = new Map(sent.map((r) => [`${r.user_id}|${r.slot}`, r.n]));
+  const perUser = new Map<string, { reactions: number; logs: number }>();
   for (const row of held) {
-    const kind = row.slot.replace("_digest", "");
-    // A toggle flipped off after the buzz was held must still silence it.
-    const settings = await getSettings(env, row.user_id);
-    if (!(kind === "reaction" ? settings.react_enabled : settings.log_enabled)) {
-      await env.DB.prepare("DELETE FROM notifications WHERE user_id = ? AND slot = ?").bind(row.user_id, row.slot).run();
-      continue;
+    let counts = perUser.get(row.user_id);
+    if (!counts) perUser.set(row.user_id, (counts = { reactions: 0, logs: 0 }));
+    if (row.slot === "reaction_digest") counts.reactions = row.n;
+    else counts.logs = row.n;
+  }
+
+  for (const [userId, counts] of perUser) {
+    // A toggle flipped off after the buzz was held must still silence it. Both off means no push at all.
+    const settings = await getSettings(env, userId);
+    const reactions = settings.react_enabled ? counts.reactions : 0;
+    const logs = settings.log_enabled ? counts.logs : 0;
+    const body = !reactions
+      ? logs && t("push.logDigest", { n: logs })
+      : !logs
+        ? t("push.reactionDigest", { n: reactions })
+        : t("push.digestBoth", { reactions, logs });
+
+    if (body && (await sendPush(env, [userId], t("push.title"), body, "/"))) {
+      await logEvent(env, userId, "notification_sent", { slot: "digest" });
+    } else if (body) {
+      continue; // undelivered: keep both rows for the next cron to retry
     }
-    const sent = await sendPush(
-      env,
-      [row.user_id],
-      t("push.title"),
-      t(`push.${kind}Digest`, { n: row.n + (sentCount.get(`${row.user_id}|${kind}`) ?? 0) }),
-      "/",
-    );
-    if (!sent) continue;
-    await logEvent(env, row.user_id, "notification_sent", { slot: row.slot });
-    await env.DB.prepare("DELETE FROM notifications WHERE user_id = ? AND slot = ?").bind(row.user_id, row.slot).run();
+    await env.DB.prepare("DELETE FROM notifications WHERE user_id = ? AND slot IN ('reaction_digest', 'log_digest')")
+      .bind(userId)
+      .run();
   }
 };
 

@@ -140,10 +140,10 @@
 
 1. Người ấy tạo log với `visibility = shared`.
 2. Hệ thống bỏ qua nếu người nhận đã tắt `log_enabled`, hoặc log là `private`.
-3. Trong 08:00–22:00 và chưa đủ 3 push log trong ngày → gửi:
+3. Trong 08:00–22:00 → gửi mỗi log một push, không giới hạn số lần trong ngày:
    - Tiêu đề: *"Nặng Nhẹ"*
    - Nội dung: *"<tên người ấy> vừa ghi một log mới"*
-4. Ngoài khung giờ hoặc đã đủ 3 push → giữ lại, gộp vào digest 08:00 hôm sau.
+4. Ngoài 22:00–08:00 → giữ lại; digest 08:00 gộp cả reaction và log bị giữ thành **một** push.
 5. User chạm notification → mở S2, cuộn tới item đó.
 6. Analytics `notification_sent(slot=log)` / `notification_clicked`.
 
@@ -173,5 +173,5 @@
 - Web Push cần **VAPID key**; lưu subscription theo user + thiết bị.
 - iOS: chỉ hoạt động khi đã **Add to Home Screen** (16.4+). Phải có hướng dẫn trong Settings.
 - Nội dung không chứa chi tiết sức khoẻ.
-- Push reaction và log không gửi ngoài 22:00–08:00; phần bị giữ gộp vào digest 08:00 hôm sau.
+- Push reaction và log không gửi ngoài 22:00–08:00; phần bị giữ gộp vào **một** digest 08:00 hôm sau.
 - Nếu chưa làm F7, `NOTIFICATION_SETTING` vẫn nên có trong schema để không phải migrate sau.

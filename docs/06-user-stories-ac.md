@@ -346,7 +346,7 @@ Scenario: Tôi đã log gần đây
 Scenario: Partner ghi log shared
   Given tôi bật "Thông báo khi người ấy ghi log"
   And người ấy tạo một log shared
-  When trong khung 08:00–22:00 và hôm nay chưa đủ 3 push log
+  When trong khung 08:00–22:00
   Then tôi nhận 1 thông báo, nội dung không chứa chi tiết log
   And người ấy không nhận thông báo về log của chính mình
 
@@ -355,11 +355,10 @@ Scenario: Log riêng tư
   Then tôi không nhận thông báo
   And log đó không xuất hiện trên timeline của tôi
 
-Scenario: Vượt 3 push log trong ngày
-  Given hôm nay tôi đã nhận 3 push log
+Scenario: Nhiều log trong ngày
+  Given hôm nay tôi đã nhận nhiều push log
   When người ấy ghi thêm log
-  Then không có push ngay
-  And 08:00 hôm sau tôi nhận 1 digest nói tổng số lần đã xảy ra
+  Then tôi vẫn nhận push cho log đó, không có trần trong ngày
 
 Scenario: Ngoài khung giờ
   Given đang là 23:00

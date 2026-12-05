@@ -686,17 +686,31 @@ describe("partner log notifications", () => {
     expect(settings.logEnabled).toBe(false);
   });
 
-  test("the fourth buzz of a day is held and folded into the morning digest", async () => {
-    for (let i = 0; i < 4; i++) await logEventFor(env, B);
+  test("every shared log buzzes, with no daily cap", async () => {
+    for (let i = 0; i < 5; i++) await logEventFor(env, B);
     await flush();
-    expect(sentTo(A)).toBe(3);
+    expect(sentTo(A)).toBe(5);
+    expect(raw(env).query("SELECT count(*) AS n FROM notifications WHERE slot = 'log_digest'").get())
+      .toEqual({ n: 0 });
+  });
 
+  test("a failed push is held for the morning digest", async () => {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (!url.startsWith("https://push.test/")) return realFetch(input, init);
+      return new Response(null, { status: 500 });
+    }) as typeof fetch;
+
+    await logEventFor(env, B);
+    await flush();
+    expect(raw(env).query("SELECT count(*) AS n FROM notifications WHERE slot = 'log'").get()).toEqual({ n: 0 });
+    expect(raw(env).query("SELECT count(*) AS n FROM notifications WHERE slot = 'log_digest'").get())
+      .toEqual({ n: 1 });
+
+    stubPush();
     setSystemTime(new Date(NEXT_MORNING));
     await cron(env, "0 1 * * *");
-    expect(sentTo(A)).toBe(4); // three direct buzzes, then one digest counting all four
-
-    await cron(env, "0 1 * * *"); // the held row is gone, so the digest does not repeat
-    expect(sentTo(A)).toBe(4);
+    expect(sentTo(A)).toBe(1);
   });
 
   test("a quiet-hours log waits for the morning digest", async () => {
@@ -722,6 +736,43 @@ describe("partner log notifications", () => {
     await cron(env, "0 1 * * *");
     expect(delivered).toEqual([]);
     expect(raw(env).query("SELECT count(*) AS n FROM notifications WHERE slot = 'log_digest'").get())
+      .toEqual({ n: 0 });
+  });
+
+  test("reactions have no daily cap", async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const { event } = await body<{ event: { id: string } }>(await logEventFor(env, A));
+      ids.push(event.id);
+    }
+    await flush();
+    delivered = [];
+    // Six logs above means A already drew three log buzzes from B; reactions are counted separately.
+    for (const id of ids) {
+      await call(env, B, `/api/events/${id}/reaction`, { method: "PUT", body: JSON.stringify({ emoji: "💩" }) });
+    }
+    await flush();
+    expect(sentTo(A)).toBe(6);
+    expect(raw(env).query("SELECT count(*) AS n FROM notifications WHERE slot = 'reaction_digest'").get())
+      .toEqual({ n: 0 });
+  });
+
+  test("one digest covers both kinds held overnight", async () => {
+    const { event } = await body<{ event: { id: string } }>(await logEventFor(env, A));
+    await flush();
+    delivered = [];
+    setSystemTime(new Date(LATE_NIGHT));
+    await logEventFor(env, B); // held: log_digest
+    await call(env, B, `/api/events/${event.id}/reaction`, { method: "PUT", body: JSON.stringify({ emoji: "💩" }) });
+    await flush();
+    expect(delivered).toEqual([]);
+    const heldRows = raw(env).query("SELECT count(*) AS n FROM notifications WHERE slot IN ('log_digest', 'reaction_digest')").get();
+    expect(heldRows).toEqual({ n: 2 });
+
+    setSystemTime(new Date(NEXT_MORNING));
+    await cron(env, "0 1 * * *");
+    expect(sentTo(A)).toBe(1); // a single push, not one per kind
+    expect(raw(env).query("SELECT count(*) AS n FROM notifications WHERE slot IN ('log_digest', 'reaction_digest')").get())
       .toEqual({ n: 0 });
   });
 

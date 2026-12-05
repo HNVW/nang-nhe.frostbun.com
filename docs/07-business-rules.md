@@ -201,12 +201,14 @@ Hai loại push gần như tức thời, cùng một bộ luật.
 
 | Điều kiện | Hành động |
 |---|---|
-| 08:00 ≤ giờ VN < 22:00 và chưa đủ 3 push trực tiếp/loại trong ngày | **Gửi ngay** |
+| 08:00 ≤ giờ VN < 22:00, reaction | **Gửi ngay**, không giới hạn số lần trong ngày |
+| 08:00 ≤ giờ VN < 22:00, log | **Gửi ngay**, không giới hạn số lần trong ngày |
 | Ngoài 22:00–08:00 | **Giữ**, gộp vào digest 08:00 hôm sau |
-| Đã đủ 3 push trực tiếp/loại trong ngày | **Giữ**, gộp vào digest 08:00 hôm sau |
 | Push lỗi hoặc chưa có thiết bị đăng ký | Giữ lại và thử lại ở lần cron kế tiếp |
 
-- Mỗi ngày VN đếm riêng cho từng loại: reaction và log không tranh hạn mức của nhau.
+- Không loại nào có trần trong ngày. Reaction đã bị chặn ở 10 reaction/phút (E4 của UC-F4-01) trước khi tới bước push.
+- Digest chỉ chứa những lần bị giữ vì ngoài khung giờ hoặc gửi lỗi.
+- Mỗi người nhận **một** digest mỗi sáng, gộp cả reaction và log bị giữ; công tắc đã tắt thì phần đó không được tính.
 - Digest 08:00 gộp **một** push/loại, nói tổng số lần đã xảy ra (cả phần đã báo trực tiếp, để người đọc hiểu đúng quy mô).
 - Tắt công tắc sau khi một push đã được giữ thì digest đó bị huỷ, không gửi.
 - Payload không chứa `note`, chi tiết sức khoẻ, hay bất kỳ nội dung log nào.

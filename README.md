@@ -20,8 +20,8 @@ Access là đăng nhập, D1 là dữ liệu, Web Push cho nhắc nhở, cron c�
 | Streak | `GET /api/streak`, cron 23:59 VN | Ngày UTC+7, cả hai cùng có ≥1 log shared thì +1; snapshot thắng event khi đọc, nên xoá hôm sau không đổi lịch sử. Ngày thiếu được chốt bù khi đọc (idempotent). |
 | Recap | `GET /api/recap` | Mặc định tuần hiện tại (T2–CN), cộng dồn đến hôm nay; `?week=` xem tuần đã kết thúc. ≥3 ngày có log mới mở card; câu đùa chọn theo seed `couple+tuần`. Card PNG 1080×1350 vẽ ở client, chỉ có "Bạn/Người ấy", số ngày và tỉ số tương đối. |
 | Nhắc nhở | cron mỗi giờ | Khung giờ và tần suất của từng người; bỏ qua nếu vừa log trong `interval_hours`; tối đa `max_per_day`; bị kẹp theo số slot thực của khung giờ. |
-| Reaction push | `notifyPartner` | Tắt được; không gửi 22h–08h; từ push thứ 4 trong ngày thì gộp một digest lúc 08:00 hôm sau. |
-| Log push | `notifyPartner` | Chỉ log `shared` mới báo cho người ấy, không báo cho người ghi; tắt được; cùng khung giờ và hạn mức với reaction. |
+| Reaction push | `notifyPartner` | Tắt được; mỗi reaction mới đều push; không gửi 22h–08h (gộp digest 08:00 hôm sau); spam >10/phút bị chặn ở route. |
+| Log push | `notifyPartner` | Chỉ log `shared` mới báo cho người ấy, không báo cho người ghi; tắt được; mỗi log một push, không hạn mức; ngoài 22h–08h gộp vào **một** digest 08:00 (chung với reaction). |
 | Unpair / xoá | `/api/couple/unpair`, `/api/logs`, `/api/account` | Unpair idempotent, mất quyền xem ngay, reaction giữa hai người bị xoá. Xoá tài khoản để lại tombstone nên không thể đăng nhập lại; purge cứng sau 30 ngày. |
 | Xuất dữ liệu | `POST /api/export-request` | Hàng đợi thủ công (Q32), một yêu cầu mở/người; cam kết 7 ngày làm việc. |
 | PWA | `public/manifest.webmanifest`, `public/sw.js` | Push, trang offline, precache manifest+icon (lý do ở chú thích trong `sw.js`). |
@@ -56,8 +56,8 @@ bunx wrangler secret put VAPID_SUBJECT   # contact URI, ví dụ https://nang-nh
 `VAPID_SUBJECT` là `sub` của VAPID JWT (RFC 8292): URI liên hệ cho nhà cung cấp push, không phải kênh
 thông báo. Sinh cặp khoá bằng `bunx web-push generate-vapid-keys`.
 
-Cron đã khai trong `wrangler.jsonc` (giờ UTC, ghi kèm giờ VN): nhắc mỗi giờ, digest 21:00, chốt ngày
-23:59, và một lần thứ Hai 00:05.
+Cron đã khai trong `wrangler.jsonc` (giờ UTC, ghi kèm giờ VN): nhắc mỗi giờ, digest 08:00, chốt ngày
+23:59. Recap không có cron riêng: tab tính tuần hiện tại khi đọc.
 
 ## Local
 

@@ -104,16 +104,16 @@
 1. Partner thả emoji lên một log `shared`.
 2. Chỉ reaction **mới** mới báo: thay emoji khác hoặc bỏ reaction thì im lặng (UC-F4-02).
 3. Hệ thống kiểm tra `react_enabled` của chủ log; tắt → không làm gì.
-4. Trong 08:00–22:00 và chưa đủ 3 push reaction trong ngày → gửi push:
+4. Trong 08:00–22:00 → gửi push (không giới hạn số lần trong ngày):
    - Tiêu đề: *"Nặng Nhẹ"*
    - Nội dung: *"<tên partner> vừa thả 💩 vào log của bạn"*
-5. Ngoài khung giờ hoặc đã đủ 3 push → ghi một dòng chờ, gộp vào digest 08:00 hôm sau.
+5. Ngoài 22:00–08:00 → ghi một dòng chờ, gộp vào digest 08:00 hôm sau.
 6. User chạm notification → mở S2, cuộn tới item liên quan.
 7. Analytics `notification_sent(slot=reaction)` / `notification_clicked`.
 
 **Luồng thay thế**
 
-- **A1 — Từ push thứ 4 trong ngày:** không buzz nữa; digest 08:00 nói tổng số lần đã xảy ra.
+- **A1 — Rất nhiều reaction trong ngày:** vẫn buzz từng cái; chỉ spam > 10 reaction/phút bị chặn ở route.
 - **A2 — User đang mở app:** timeline tự làm mới sau 3 giây, push vẫn gửi nhưng người dùng đã thấy trước.
 - **A3 — User tắt `react_enabled`:** không gửi và không giữ lại gì.
 
@@ -138,4 +138,4 @@
 - Emoji lưu dạng text; validate thuộc whitelist 8 giá trị.
 - Không cho reaction vào Event đã soft-delete.
 - Push payload **không** chứa nội dung note hay chi tiết sức khoẻ.
-- Hạn mức đếm bằng bảng `NOTIFICATION_LOG` theo `slot`, không phải biến trong bộ nhớ.
+- Không loại push nào có hạn mức/ngày; bảng `NOTIFICATION_LOG` chỉ ghi lần nào đã gửi, lần nào còn giữ.

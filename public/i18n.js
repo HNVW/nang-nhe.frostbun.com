@@ -141,6 +141,7 @@ const T = {
   "push.reactionDigest": "Người ấy đã thả {n} phản ứng. Vào xem nhé.",
   "push.log": "{name} vừa ghi một log mới",
   "push.logDigest": "Người ấy có {n} lượt ghi mới. Vào xem nhé.",
+  "push.digestBoth": "Người ấy đã thả {reactions} phản ứng và ghi {logs} lượt mới. Vào xem nhé.",
   "push.reminder1": "Hôm nay chưa thấy gì. Người ấy đang chờ đấy.",
   "push.reminder2": "Nặng Nhẹ gọi. Bạn quên gì không?",
   "push.reminder3": "Một cú chạm thôi, đừng để streak buồn.",
