@@ -340,6 +340,39 @@ Scenario: Tôi đã log gần đây
   Then bỏ qua lần nhắc đó
 ```
 
+### US-7.2 — Báo khi người ấy ghi log `Should`
+
+```gherkin
+Scenario: Partner ghi log shared
+  Given tôi bật "Thông báo khi người ấy ghi log"
+  And người ấy tạo một log shared
+  When trong khung 08:00–22:00 và hôm nay chưa đủ 3 push log
+  Then tôi nhận 1 thông báo, nội dung không chứa chi tiết log
+  And người ấy không nhận thông báo về log của chính mình
+
+Scenario: Log riêng tư
+  Given người ấy log với visibility=private
+  Then tôi không nhận thông báo
+  And log đó không xuất hiện trên timeline của tôi
+
+Scenario: Vượt 3 push log trong ngày
+  Given hôm nay tôi đã nhận 3 push log
+  When người ấy ghi thêm log
+  Then không có push ngay
+  And 08:00 hôm sau tôi nhận 1 digest nói tổng số lần đã xảy ra
+
+Scenario: Ngoài khung giờ
+  Given đang là 23:00
+  When người ấy ghi log
+  Then không có push ngay
+  And 08:00 hôm sau tôi nhận digest
+
+Scenario: Tôi tắt công tắc
+  Given tôi tắt "Thông báo khi người ấy ghi log"
+  When người ấy ghi log
+  Then tôi không nhận push hay digest
+```
+
 ---
 
 ## EPIC 8 — Tài khoản & Ghép đôi `Must`

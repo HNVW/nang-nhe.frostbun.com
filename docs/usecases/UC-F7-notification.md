@@ -5,8 +5,8 @@
 | **Chức năng** | F7 · Ưu tiên **Should** (Q33) |
 | **Actor** | User đã đăng nhập |
 | **Màn hình** | S7 Settings · Notification |
-| **Entities** | `NOTIFICATION_SETTING`, `EVENT` |
-| **Story** | US-7.1 |
+| **Entities** | `NOTIFICATION_SETTING`, `NOTIFICATION_LOG`, `PUSH_SUBSCRIPTION`, `EVENT` |
+| **Story** | US-7.1, US-7.2 |
 
 **Mục tiêu:** tạo thói quen log hằng ngày — vì hiện trạng là "không theo dõi gì", nhắc nhở là đòn bẩy quan trọng.
 
@@ -32,14 +32,17 @@
    - Tần suất: **3 giờ/lần**
    - Tối đa: **5 lần/ngày**
 3. User có thể đổi khung giờ, tần suất (2/3/4 giờ), tắt/bật.
-4. Bấm **"Lưu"** → cập nhật `NOTIFICATION_SETTING`.
-5. Nếu lần đầu bật → xin quyền notification của trình duyệt (chỉ hỏi 1 lần).
+4. Hai công tắc riêng cho push từ người ấy, bật mặc định và lưu ngay khi gạt (không cần bấm Lưu):
+   - *"Thông báo khi người ấy thả cảm xúc"* → `react_enabled`
+   - *"Thông báo khi người ấy ghi log"* → `log_enabled`
+5. Bấm **"Lưu"** → cập nhật `NOTIFICATION_SETTING` cho phần khung giờ.
+6. Nếu lần đầu bật → xin quyền notification của trình duyệt (chỉ hỏi 1 lần).
 
 **Luồng thay thế**
 
 - **A1 — User từ chối quyền notification:** vẫn lưu setting nhưng hiển thị *"Bạn chưa cấp quyền thông báo"* + hướng dẫn mở cài đặt trình duyệt.
 - **A2 — iOS chưa add-to-home-screen:** hiển thị hướng dẫn "Thêm vào màn hình chính để nhận nhắc" (Web Push yêu cầu).
-- **A3 — Tắt hoàn toàn:** không gửi bất kỳ nhắc nào (trừ reaction — UC-F4-03 theo cấu hình riêng).
+- **A3 — Tắt hoàn toàn:** không nhắc theo khung giờ nữa; push reaction (UC-F4-03) và push log (UC-F7-04) vẫn chạy theo công tắc riêng của chúng.
 
 **Ngoại lệ**
 
@@ -124,10 +127,51 @@
 
 ---
 
+## UC-F7-04 — Báo khi người ấy ghi log
+
+| | |
+|---|---|
+| **Actor** | Partner của người vừa ghi log |
+| **Tiền điều kiện** | `log_enabled` bật; người ấy vừa tạo log **shared** |
+| **Hậu điều kiện** | Partner nhận push, hoặc log được giữ cho digest 08:00 |
+| **BR** | BR-13 |
+
+**Luồng chính**
+
+1. Người ấy tạo log với `visibility = shared`.
+2. Hệ thống bỏ qua nếu người nhận đã tắt `log_enabled`, hoặc log là `private`.
+3. Trong 08:00–22:00 và chưa đủ 3 push log trong ngày → gửi:
+   - Tiêu đề: *"Nặng Nhẹ"*
+   - Nội dung: *"<tên người ấy> vừa ghi một log mới"*
+4. Ngoài khung giờ hoặc đã đủ 3 push → giữ lại, gộp vào digest 08:00 hôm sau.
+5. User chạm notification → mở S2, cuộn tới item đó.
+6. Analytics `notification_sent(slot=log)` / `notification_clicked`.
+
+**Luồng thay thế**
+
+- **A1 — Log `private`:** không báo; người ấy cũng không thấy log đó trong timeline chung.
+- **A2 — Người ghi offline rồi đồng bộ:** push chỉ gửi khi Worker nhận được log, không gửi lại cho log đã có `clientId`.
+- **A3 — Cùng nội dung đến nhiều lần:** double-tap 3 giây và retry `clientId` bị chặn trước bước push (BR-11).
+
+**Ngoại lệ**
+
+| Mã | Tình huống | Xử lý |
+|---|---|---|
+| E1 | Người nhận chưa cấp quyền notification | Không gửi; prompt xin quyền nằm trong Settings |
+| E2 | Chưa có thiết bị nào đăng ký | Không gửi; giữ dòng chờ để digest thử lại khi có thiết bị |
+| E3 | Push service lỗi | Giữ dòng chờ, thử lại ở digest kế tiếp |
+| E4 | Endpoint trả 404/410 | Xoá subscription đó, không thử lại |
+
+**NFR:** push ≤ 3s từ lúc Worker nhận log; không lộ `note` hay loại log trong payload.
+
+**AC:** US-7.2.
+
+---
+
 ## Ghi chú triển khai
 
 - Web Push cần **VAPID key**; lưu subscription theo user + thiết bị.
 - iOS: chỉ hoạt động khi đã **Add to Home Screen** (16.4+). Phải có hướng dẫn trong Settings.
 - Nội dung không chứa chi tiết sức khoẻ.
-- Không nhắc reaction ngoài 22h–08h.
+- Push reaction và log không gửi ngoài 22:00–08:00; phần bị giữ gộp vào digest 08:00 hôm sau.
 - Nếu chưa làm F7, `NOTIFICATION_SETTING` vẫn nên có trong schema để không phải migrate sau.

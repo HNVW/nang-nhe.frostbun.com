@@ -65,6 +65,7 @@ Bộ tài liệu nghiệp vụ (PO/BA) và đặc tả chức năng, được x�
 | Q35 | Consent | Consent lần đầu + disclaimer Settings |
 | Q36 | SOLO | Hiện Streak/Recap nhưng khoá |
 | Q37 | So sánh recap | Có toggle tắt |
+| Q38 | Push từ người ấy | Reaction + log shared, mặc định bật, tắt riêng từng loại |
 
 ---
 

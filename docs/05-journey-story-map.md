@@ -19,7 +19,7 @@
  HẰNG NGÀY — VÒNG LẶP CHÍNH (mục tiêu: 2–4 lần/ngày/người)
  ┌───────────────────────────────────────────────────────────────┐
  │ Mở app → [1 tap] Đại/Tiểu → thấy ngay trên timeline chung      │
- │ → Partner thấy, thả emoji → mình nhận thông báo reaction       │
+ │ → Partner thấy (và nhận push), thả emoji → mình nhận push      │
  │ → cả 2 log đủ ngày → streak +1                                 │
  └───────────────────────────────────────────────────────────────┘
                             ▼

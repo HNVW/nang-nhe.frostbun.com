@@ -89,6 +89,7 @@ CREATE TABLE IF NOT EXISTS settings (
   user_id TEXT PRIMARY KEY REFERENCES users (email),
   remind_enabled INTEGER NOT NULL DEFAULT 1,
   react_enabled INTEGER NOT NULL DEFAULT 1,
+  log_enabled INTEGER NOT NULL DEFAULT 1,
   window_start TEXT NOT NULL DEFAULT '08:00',
   window_end TEXT NOT NULL DEFAULT '22:00',
   interval_hours INTEGER NOT NULL DEFAULT 3,

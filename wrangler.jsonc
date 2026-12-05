@@ -21,7 +21,7 @@
     // UTC. Every entry names the Vietnam time it stands for.
     "crons": [
       "0 * * * *",    // hourly: reminders on each user's own window and interval
-      "0 14 * * *",   // 21:00 VN: reaction digest
+      "0 1 * * *",    // 08:00 VN: digests for partner buzzes held back by the cap or quiet hours
       "59 16 * * *"   // 23:59 VN: settle the day, purge 30-day-old deletes
     ]
   },

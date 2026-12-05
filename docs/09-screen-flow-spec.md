@@ -141,7 +141,9 @@
 
 | Mục | Nội dung |
 |---|---|
-| Nhắc nhở | Bật/tắt · khung giờ · tần suất |
+| Nhắc nhở | Bật/tắt · khung giờ · tần suất · tối đa/ngày |
+| Push từ người ấy | Công tắc "thả cảm xúc" và "ghi log", độc lập với nhắc nhở, lưu ngay khi gạt |
+| Thông báo đẩy thiết bị | Trạng thái + Bật/Tắt + "Gửi thử" |
 | Quyền riêng tư | Giải thích dữ liệu, link chính sách |
 | Huỷ ghép đôi | Confirm 2 bước, mô tả hậu quả |
 | Xoá toàn bộ log | Confirm, nêu rõ không hoàn tác |
@@ -164,6 +166,8 @@
 |---|---|
 | Log xong | "Đã ghi. Vinh quang." |
 | Partner react | "Người ấy vừa thả 💩 vào log của bạn" |
+| Partner log | "Người ấy vừa ghi một log mới" |
+| Digest sáng | "Người ấy có 6 lượt ghi mới. Vào xem nhé." |
 | Streak tăng | "12 ngày rồi. Hai bạn đang rất 'đều'." |
 | Mất streak | "Streak về 0. Không sao, làm lại." |
 | Private | "Riêng tư thì không tính streak nhé." |

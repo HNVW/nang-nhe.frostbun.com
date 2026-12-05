@@ -22,7 +22,7 @@
 | `streak_snapshot` | `streak_value`, `a_logged`, `b_logged` | M2: streak |
 | `recap_viewed` | `week` | Mức quan tâm recap |
 | `recap_shared` | `channel` | M3: lan toả |
-| `notification_sent` | `slot` | Hiệu quả nhắc |
+| `notification_sent` | `slot`: `reaction`, `log`, `reaction_digest`, `log_digest`, `reminder` | Hiệu quả từng kênh; digest tách khỏi push trực tiếp |
 | `notification_clicked` | `slot` | Hiệu quả nhắc |
 | `unpair` | `days_paired` | Rời bỏ |
 | `account_deleted` / `data_cleared` | — | Rời bỏ |

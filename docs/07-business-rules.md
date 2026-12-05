@@ -188,6 +188,31 @@ Khi một người bấm unpair:
 
 ---
 
+## BR-13 — Push từ người ấy (reaction & log)
+
+Hai loại push gần như tức thời, cùng một bộ luật.
+
+| Loại | Kích hoạt | Người nhận | Công tắc |
+|---|---|---|---|
+| Reaction | Người ấy thả emoji **mới** lên log của tôi (đổi emoji không báo lại) | Chủ log | `react_enabled` |
+| Log | Người ấy tạo log **shared** | Người ấy (partner) | `log_enabled` |
+
+**Không bao giờ gửi:** cho chính người vừa hành động, cho log `private`, hay cho người đã tắt công tắc tương ứng.
+
+| Điều kiện | Hành động |
+|---|---|
+| 08:00 ≤ giờ VN < 22:00 và chưa đủ 3 push trực tiếp/loại trong ngày | **Gửi ngay** |
+| Ngoài 22:00–08:00 | **Giữ**, gộp vào digest 08:00 hôm sau |
+| Đã đủ 3 push trực tiếp/loại trong ngày | **Giữ**, gộp vào digest 08:00 hôm sau |
+| Push lỗi hoặc chưa có thiết bị đăng ký | Giữ lại và thử lại ở lần cron kế tiếp |
+
+- Mỗi ngày VN đếm riêng cho từng loại: reaction và log không tranh hạn mức của nhau.
+- Digest 08:00 gộp **một** push/loại, nói tổng số lần đã xảy ra (cả phần đã báo trực tiếp, để người đọc hiểu đúng quy mô).
+- Tắt công tắc sau khi một push đã được giữ thì digest đó bị huỷ, không gửi.
+- Payload không chứa `note`, chi tiết sức khoẻ, hay bất kỳ nội dung log nào.
+
+---
+
 ## Bảng quyết định tổng hợp — "Log này có tính streak không?"
 
 | visibility | Type hợp lệ | Trong ngày | deleted_at | Tính streak? |

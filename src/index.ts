@@ -220,6 +220,7 @@ type SettingsRow = {
   user_id: string;
   remind_enabled: number;
   react_enabled: number;
+  log_enabled: number;
   window_start: string;
   window_end: string;
   interval_hours: number;
@@ -235,6 +236,7 @@ async function getSettings(env: Env, email: string): Promise<SettingsRow> {
 const settingsOut = (s: SettingsRow) => ({
   remindEnabled: Boolean(s.remind_enabled),
   reactEnabled: Boolean(s.react_enabled),
+  logEnabled: Boolean(s.log_enabled),
   windowStart: s.window_start,
   windowEnd: s.window_end,
   intervalHours: s.interval_hours,
@@ -368,7 +370,7 @@ async function canSee(env: Env, email: string, event: EventRow) {
   return Boolean(couple && event.couple_id === couple.couple.id);
 }
 
-on("POST", "/api/events", async ({ req, env, email }) => {
+on("POST", "/api/events", async ({ req, env, email, ctx }) => {
   const user = await ensureUser(env, req, email);
   if (user.deleted_at) return error("account deleted", 403);
   if (!requireConsent(user)) return error("consent required", 403);
@@ -411,6 +413,12 @@ on("POST", "/api/events", async ({ req, env, email }) => {
     .bind(id, clientId, email, couple?.couple.id ?? null, type, loggedAt, visibility, loggedAt)
     .run();
   await logEvent(env, email, "log_created", { type, has_detail: false, visibility });
+  const partner = couple?.members.find((m) => m.user_id !== email);
+  if (partner && visibility === "shared") {
+    ctx.waitUntil(
+      notifyPartner(env, partner.user_id, "log", t("push.log", { name: user.name }), id).catch(() => undefined),
+    );
+  }
   return json(
     {
       event: eventOut(
@@ -514,7 +522,7 @@ on("DELETE", "/api/logs", async ({ env, email }) => {
 
 // --- reactions ---------------------------------------------------------------
 
-on("PUT", "/api/events/:id/reaction", async ({ req, env, email, p }) => {
+on("PUT", "/api/events/:id/reaction", async ({ req, env, email, p, ctx }) => {
   const user = await ensureUser(env, req, email);
   if (user.deleted_at) return error("account deleted", 403);
   if (!requireConsent(user)) return error("consent required", 403);
@@ -549,7 +557,10 @@ on("PUT", "/api/events/:id/reaction", async ({ req, env, email, p }) => {
       .run();
     await logEvent(env, email, "reaction_added", { emoji });
     if (event.user_id !== email) {
-      await notifyReaction(env, event.user_id, user.name, emoji, event.id).catch(() => undefined);
+      ctx.waitUntil(
+        notifyPartner(env, event.user_id, "reaction", t("push.reaction", { name: user.name, emoji }), event.id)
+          .catch(() => undefined),
+      );
     }
   }
   return json({ reaction: { emoji, mine: true } });
@@ -942,6 +953,7 @@ on("PATCH", "/api/settings", async ({ req, env, email }) => {
   let maxPerDay = current.max_per_day;
   const remind = "remindEnabled" in body ? Boolean(body.remindEnabled) : Boolean(current.remind_enabled);
   const react = "reactEnabled" in body ? Boolean(body.reactEnabled) : Boolean(current.react_enabled);
+  const log = "logEnabled" in body ? Boolean(body.logEnabled) : Boolean(current.log_enabled);
   const compare = "recapCompare" in body ? Boolean(body.recapCompare) : Boolean(current.recap_compare);
 
   if ("windowStart" in body) {
@@ -970,10 +982,10 @@ on("PATCH", "/api/settings", async ({ req, env, email }) => {
   if (ceiling > 0) maxPerDay = Math.min(maxPerDay, ceiling);
 
   await env.DB.prepare(
-    `UPDATE settings SET remind_enabled = ?, react_enabled = ?, window_start = ?, window_end = ?,
+    `UPDATE settings SET remind_enabled = ?, react_enabled = ?, log_enabled = ?, window_start = ?, window_end = ?,
        interval_hours = ?, max_per_day = ?, recap_compare = ? WHERE user_id = ?`,
   )
-    .bind(Number(remind), Number(react), windowStart, windowEnd, interval, maxPerDay, Number(compare), email)
+    .bind(Number(remind), Number(react), Number(log), windowStart, windowEnd, interval, maxPerDay, Number(compare), email)
     .run();
   return json(settingsOut(await getSettings(env, email)));
 });
@@ -1057,28 +1069,37 @@ const vnMinutesNow = (at = Date.now()) => {
   return d.getUTCHours() * 60 + d.getUTCMinutes();
 };
 
-async function notifyReaction(env: Env, owner: string, actorName: string, emoji: string, eventId: string) {
-  if (vnMinutesNow() < 8 * 60 || vnMinutesNow() >= 22 * 60) return;
+// Quiet hours and the daily cap never drop a buzz: they hold it for the 08:00 digest instead.
+const PUSH_CAP = 3;
+
+async function notifyPartner(env: Env, owner: string, kind: "reaction" | "log", body: string, eventId: string) {
   const settings = await getSettings(env, owner);
-  if (!settings.react_enabled) return;
-  const today = vnDate(now());
-  const { n } = (await env.DB.prepare(
-    "SELECT count(*) AS n FROM notifications WHERE user_id = ? AND slot = 'reaction' AND sent_at >= ?",
-  ).bind(owner, dayStartUtc(today)).first<{ n: number }>()) ?? { n: 0 };
-  // D4: the fourth and later reaction of a day rides in one digest instead of another buzz.
-  if (n >= 3) {
-    await env.DB.prepare("INSERT INTO notifications (id, user_id, slot, sent_at) VALUES (?, ?, 'reaction_digest', ?)")
-      .bind(uuid(), owner, now())
-      .run();
-    return;
+  if (!(kind === "reaction" ? settings.react_enabled : settings.log_enabled)) return;
+
+  const at = now();
+  const hold = () => env.DB.prepare("INSERT INTO notifications (id, user_id, slot, sent_at) VALUES (?, ?, ?, ?)")
+    .bind(uuid(), owner, `${kind}_digest`, at)
+    .run();
+  const minutes = vnMinutesNow();
+  if (minutes < 8 * 60 || minutes >= 22 * 60) return hold();
+
+  // The slot is reserved in the same statement that counts, so four logs arriving at once cannot all
+  // find the cap unspent. Losing the race is the same as being over it.
+  const id = uuid();
+  const { meta } = await env.DB.prepare(
+    `INSERT INTO notifications (id, user_id, slot, sent_at)
+     SELECT ?, ?, ?, ?
+     WHERE (SELECT count(*) FROM notifications WHERE user_id = ? AND slot = ? AND sent_at >= ?) < ?`,
+  ).bind(id, owner, kind, at, owner, kind, dayStartUtc(vnDate(at)), PUSH_CAP).run();
+  if (!meta.changes) return hold();
+
+  const sent = await sendPush(env, [owner], t("push.title"), body, `/?event=${eventId}`);
+  if (!sent) {
+    // The slot was never delivered, so it must not keep counting against the cap.
+    await env.DB.prepare("DELETE FROM notifications WHERE id = ?").bind(id).run();
+    return hold();
   }
-  const sent = await sendPush(env, [owner], t("push.title"), t("push.reaction", { name: actorName, emoji }), `/?event=${eventId}`);
-  if (sent) {
-    await env.DB.prepare("INSERT INTO notifications (id, user_id, slot, sent_at) VALUES (?, ?, 'reaction', ?)")
-      .bind(uuid(), owner, now())
-      .run();
-    await logEvent(env, owner, "notification_sent", { slot: "reaction" });
-  }
+  await logEvent(env, owner, "notification_sent", { slot: kind });
 }
 
 // --- analytics (client-side names are an allowlist) --------------------------
@@ -1144,25 +1165,36 @@ on("DELETE", "/api/account", async ({ req, env, email }) => {
 
 // --- cron --------------------------------------------------------------------
 
-const reactionDigest = async (env: Env) => {
-  const today = vnDate(now());
-  const { results } = await env.DB.prepare(
-    "SELECT user_id, count(*) AS n FROM notifications WHERE slot = 'reaction_digest' AND sent_at >= ? GROUP BY user_id",
-  ).bind(dayStartUtc(today)).all<{ user_id: string; n: number }>();
-  for (const row of results) {
+const sendDigests = async (env: Env) => {
+  // Held rows are retried until they land, so a failed push is not a lost buzz. The already-sent count
+  // reaches back to yesterday, because a 22:00–08:00 action is held for the morning after.
+  const since = dayStartUtc(addDays(vnDate(now()), -1));
+  const { results: held } = await env.DB.prepare(
+    "SELECT user_id, slot, count(*) AS n FROM notifications WHERE slot IN ('reaction_digest', 'log_digest') GROUP BY user_id, slot",
+  ).all<{ user_id: string; slot: string; n: number }>();
+  const { results: sent } = await env.DB.prepare(
+    "SELECT user_id, slot, count(*) AS n FROM notifications WHERE sent_at >= ? AND slot IN ('reaction', 'log') GROUP BY user_id, slot",
+  ).bind(since).all<{ user_id: string; slot: string; n: number }>();
+
+  const sentCount = new Map(sent.map((r) => [`${r.user_id}|${r.slot}`, r.n]));
+  for (const row of held) {
+    const kind = row.slot.replace("_digest", "");
+    // A toggle flipped off after the buzz was held must still silence it.
+    const settings = await getSettings(env, row.user_id);
+    if (!(kind === "reaction" ? settings.react_enabled : settings.log_enabled)) {
+      await env.DB.prepare("DELETE FROM notifications WHERE user_id = ? AND slot = ?").bind(row.user_id, row.slot).run();
+      continue;
+    }
     const sent = await sendPush(
       env,
       [row.user_id],
       t("push.title"),
-      t("push.reactionDigest", { n: row.n }),
+      t(`push.${kind}Digest`, { n: row.n + (sentCount.get(`${row.user_id}|${kind}`) ?? 0) }),
       "/",
     );
-    if (sent) {
-      await logEvent(env, row.user_id, "notification_sent", { slot: "reaction_digest" });
-      await env.DB.prepare("DELETE FROM notifications WHERE user_id = ? AND slot = 'reaction_digest' AND sent_at >= ?")
-        .bind(row.user_id, dayStartUtc(today))
-        .run();
-    }
+    if (!sent) continue;
+    await logEvent(env, row.user_id, "notification_sent", { slot: row.slot });
+    await env.DB.prepare("DELETE FROM notifications WHERE user_id = ? AND slot = ?").bind(row.user_id, row.slot).run();
   }
 };
 
@@ -1302,8 +1334,8 @@ export default {
       case "59 16 * * *": // 23:59 VN: settle the day, then purge anything past its 30-day window
         ctx.waitUntil(settleAll(env).then(() => purge(env)));
         break;
-      case "0 14 * * *": // 21:00 VN: one digest for reaction buzzes that were held back
-        ctx.waitUntil(reactionDigest(env));
+      case "0 1 * * *": // 08:00 VN: one digest for the buzzes yesterday's cap and quiet hours held back
+        ctx.waitUntil(sendDigests(env));
         break;
       case "0 * * * *": // every hour on the hour: each user's own window and interval decide the slots
         ctx.waitUntil(sendReminders(env));

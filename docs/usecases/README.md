@@ -15,7 +15,7 @@ Thông tin chung → Mục tiêu → Điều kiện → Luồng chính
 | [`UC-F4-reaction.md`](./UC-F4-reaction.md) | Reaction | Must | 3 |
 | [`UC-F5-streak.md`](./UC-F5-streak.md) | Streak | Must | 3 |
 | [`UC-F6-recap-share.md`](./UC-F6-recap-share.md) | Recap & Share | Must | 3 |
-| [`UC-F7-notification.md`](./UC-F7-notification.md) | Nhắc nhở | Should | 3 |
+| [`UC-F7-notification.md`](./UC-F7-notification.md) | Nhắc nhở & push từ người ấy | Should | 4 |
 | [`UC-F8-account-data.md`](./UC-F8-account-data.md) | Tài khoản & Dữ liệu | Must | 7 |
 
 **Ký hiệu:**

@@ -95,33 +95,38 @@
 | | |
 |---|---|
 | **Actor** | Chủ sở hữu Event |
-| **Tiền điều kiện** | Đã bật thông báo; partner vừa thả reaction |
-| **Hậu điều kiện** | User nhận push (hoặc gộp) |
+| **Tiền điều kiện** | `react_enabled` bật; partner vừa thả reaction **mới** |
+| **Hậu điều kiện** | Chủ log nhận push, hoặc reaction được giữ cho digest 08:00 |
+| **BR** | BR-13 |
 
 **Luồng chính**
 
-1. Partner thả reaction.
-2. Hệ thống kiểm tra cấu hình thông báo của chủ Event.
-3. Nếu bật → gửi push:
+1. Partner thả emoji lên một log `shared`.
+2. Chỉ reaction **mới** mới báo: thay emoji khác hoặc bỏ reaction thì im lặng (UC-F4-02).
+3. Hệ thống kiểm tra `react_enabled` của chủ log; tắt → không làm gì.
+4. Trong 08:00–22:00 và chưa đủ 3 push reaction trong ngày → gửi push:
    - Tiêu đề: *"Nặng Nhẹ"*
    - Nội dung: *"<tên partner> vừa thả 💩 vào log của bạn"*
-4. User chạm notification → mở S2, cuộn tới item liên quan.
-5. Analytics `notification_sent(slot=reaction)` / `notification_clicked`.
+5. Ngoài khung giờ hoặc đã đủ 3 push → ghi một dòng chờ, gộp vào digest 08:00 hôm sau.
+6. User chạm notification → mở S2, cuộn tới item liên quan.
+7. Analytics `notification_sent(slot=reaction)` / `notification_clicked`.
 
 **Luồng thay thế**
 
-- **A1 — > 3 push/ngày từ cùng partner:** gộp thành 1 push cuối ngày.
-- **A2 — User đang mở app:** chỉ hiện toast trong app, không push.
-- **A3 — User tắt thông báo reaction:** không gửi.
+- **A1 — Từ push thứ 4 trong ngày:** không buzz nữa; digest 08:00 nói tổng số lần đã xảy ra.
+- **A2 — User đang mở app:** timeline tự làm mới sau 3 giây, push vẫn gửi nhưng người dùng đã thấy trước.
+- **A3 — User tắt `react_enabled`:** không gửi và không giữ lại gì.
 
 **Ngoại lệ**
 
 | Mã | Tình huống | Xử lý |
 |---|---|---|
 | E1 | Người dùng chưa cấp quyền notification | Không gửi; hiện prompt xin quyền 1 lần trong Settings |
-| E2 | Thiết bị iOS chưa add-to-home-screen | Không có Web Push; fallback in-app badge |
+| E2 | Thiết bị iOS chưa add-to-home-screen | Không có Web Push; không có kênh thay thế ở MVP |
+| E3 | Push service lỗi | Giữ dòng chờ, thử lại ở digest kế tiếp |
+| E4 | Endpoint trả 404/410 | Xoá subscription đó, không thử lại |
 
-**NFR:** không gửi push ngoài 22h–08h cho reaction (trừ khi user đang mở app).
+**NFR:** không gửi push ngoài 22:00–08:00 cho reaction; phần bị giữ không được mất.
 
 **AC:** US-4.1, US-7.1 (một phần).
 
@@ -133,3 +138,4 @@
 - Emoji lưu dạng text; validate thuộc whitelist 8 giá trị.
 - Không cho reaction vào Event đã soft-delete.
 - Push payload **không** chứa nội dung note hay chi tiết sức khoẻ.
+- Hạn mức đếm bằng bảng `NOTIFICATION_LOG` theo `slot`, không phải biến trong bộ nhớ.

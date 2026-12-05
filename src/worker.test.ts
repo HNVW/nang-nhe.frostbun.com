@@ -1,9 +1,9 @@
 // Local end-to-end tests: the real Worker with a D1 shim over bun:sqlite reading the real migration.
 // No wrangler, no account, no network.
 
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test, setSystemTime } from "bun:test";
 import { Database } from "bun:sqlite";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import worker, { type Env } from "./index";
 import { addDays, vnDate, weekStart } from "./core";
 
@@ -46,11 +46,14 @@ class D1 {
   }
 }
 
-const migration = readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8");
+const migrations = readdirSync(new URL("../migrations", import.meta.url))
+  .filter((f) => f.endsWith(".sql"))
+  .sort()
+  .map((f) => readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
 
 function makeEnv(): Env {
   const db = new Database(":memory:");
-  db.exec(migration);
+  for (const sql of migrations) db.exec(sql);
   return { DB: new D1(db) as unknown as D1Database };
 }
 
@@ -87,6 +90,47 @@ const raw = (env: Env) => (env.DB as unknown as D1).db;
 
 const A = "a@test.vn";
 const B = "b@test.vn";
+
+// A real P-256 pair and subscription, so `buildPushPayload` produces the same bytes it would in production.
+const VAPID = {
+  VAPID_PUBLIC_KEY: "BBHkk5psDnUCDLIOK3_KPZRHaYTg6CwDYP163Weh9dlItLjR0bQl_WxRfi2PTLoVFLc_TKY8xPhqrn6hqk-Eco4",
+  VAPID_PRIVATE_KEY: "vg_kwjxEct76wd0QHZXMTNnhIeLQv1MYEvfsRqihxok",
+  VAPID_SUBJECT: "mailto:test@nang-nhe.test",
+};
+const SUBSCRIPTION = {
+  endpoint: "https://push.test/sub/1",
+  expirationTime: null,
+  keys: {
+    p256dh: "BDDrbLFK9yHLZbyRMHnhxiqG8Bbwm1K5mIPHGD15n0L7l6_wdoOMijeySqnywzB4SxGuSry8N4k4nqCXnfZgO-g",
+    auth: "z3hUf-ixzcXzFtxDF2EH2Q",
+  },
+};
+
+// The push service becomes a recorder: each delivered request is tagged with the subscription endpoint,
+// so a test asserts on what would have reached a device rather than on a database row claiming it did.
+const realFetch = globalThis.fetch;
+let delivered: string[] = [];
+
+function stubPush() {
+  delivered = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (!url.startsWith("https://push.test/")) return realFetch(input, init);
+    delivered.push(url);
+    return new Response(null, { status: 201 });
+  }) as typeof fetch;
+}
+
+const restoreFetch = () => { globalThis.fetch = realFetch; };
+
+// One subscription per person, at an endpoint that names them.
+const subFor = (email: string) => ({ ...SUBSCRIPTION, endpoint: `https://push.test/${email}` });
+
+async function subscribe(env: Env, email: string) {
+  await call(env, email, "/api/push/subscribe", { method: "POST", body: JSON.stringify(subFor(email)) });
+}
+
+const sentTo = (email: string) => delivered.filter((u) => u.endsWith(`/${email}`)).length;
 
 async function consent(env: Env, email: string) {
   await call(env, email, "/api/consent", { method: "POST", body: JSON.stringify({ version: "2026-12" }) });
@@ -595,5 +639,105 @@ describe("export requests", () => {
     const two = await body<{ duplicate?: boolean }>(await call(env, A, "/api/export-request", { method: "POST", body: "{}" }));
     expect(one.duplicate).toBeUndefined();
     expect(two.duplicate).toBe(true);
+  });
+});
+
+// 2026-12-05T03:00Z is 10:00 in Vietnam: inside the 08:00–22:00 buzz window.
+const DAYTIME = "2026-12-05T03:00:00.000Z";
+// 2026-12-05T16:00Z is 23:00 in Vietnam: quiet hours, so every buzz is held for the morning digest.
+const LATE_NIGHT = "2026-12-05T16:00:00.000Z";
+const NEXT_MORNING = "2026-12-06T01:00:00.000Z"; // 08:00 VN
+
+async function logEventFor(env: Env, email: string, visibility = "shared") {
+  const clientId = crypto.randomUUID();
+  return call(env, email, "/api/events", { method: "POST", body: JSON.stringify({ type: "stool", visibility, clientId }) });
+}
+
+describe("partner log notifications", () => {
+  let env: Env;
+  beforeEach(async () => {
+    setSystemTime(new Date(DAYTIME));
+    stubPush();
+    env = { ...makeEnv(), ...VAPID };
+    await pair(env);
+    await subscribe(env, A);
+    await subscribe(env, B);
+  });
+  afterEach(() => { restoreFetch(); setSystemTime(); });
+
+  test("a shared log buzzes the partner and never the logger", async () => {
+    expect((await logEventFor(env, B)).status).toBe(201);
+    await flush();
+    expect(delivered).toEqual([`https://push.test/${A}`]);
+  });
+
+  test("a private log is not announced", async () => {
+    await logEventFor(env, B, "private");
+    await flush();
+    expect(delivered).toEqual([]);
+  });
+
+  test("switching the log buzz off silences it", async () => {
+    await call(env, A, "/api/settings", { method: "PATCH", body: JSON.stringify({ logEnabled: false }) });
+    await logEventFor(env, B);
+    await flush();
+    expect(delivered).toEqual([]);
+    const settings = await body<{ logEnabled: boolean }>(await call(env, A, "/api/settings"));
+    expect(settings.logEnabled).toBe(false);
+  });
+
+  test("the fourth buzz of a day is held and folded into the morning digest", async () => {
+    for (let i = 0; i < 4; i++) await logEventFor(env, B);
+    await flush();
+    expect(sentTo(A)).toBe(3);
+
+    setSystemTime(new Date(NEXT_MORNING));
+    await cron(env, "0 1 * * *");
+    expect(sentTo(A)).toBe(4); // three direct buzzes, then one digest counting all four
+
+    await cron(env, "0 1 * * *"); // the held row is gone, so the digest does not repeat
+    expect(sentTo(A)).toBe(4);
+  });
+
+  test("a quiet-hours log waits for the morning digest", async () => {
+    setSystemTime(new Date(LATE_NIGHT));
+    await logEventFor(env, B);
+    await flush();
+    expect(delivered).toEqual([]);
+    expect(raw(env).query("SELECT count(*) AS n FROM notifications WHERE slot = 'log_digest'").get())
+      .toEqual({ n: 1 });
+
+    setSystemTime(new Date(NEXT_MORNING));
+    await cron(env, "0 1 * * *");
+    expect(sentTo(A)).toBe(1);
+  });
+
+  test("a digest held for the morning is silenced if the toggle went off", async () => {
+    setSystemTime(new Date(LATE_NIGHT));
+    await logEventFor(env, B);
+    await flush();
+    await call(env, A, "/api/settings", { method: "PATCH", body: JSON.stringify({ logEnabled: false }) });
+
+    setSystemTime(new Date(NEXT_MORNING));
+    await cron(env, "0 1 * * *");
+    expect(delivered).toEqual([]);
+    expect(raw(env).query("SELECT count(*) AS n FROM notifications WHERE slot = 'log_digest'").get())
+      .toEqual({ n: 0 });
+  });
+
+  test("a quiet-hours reaction is held instead of dropped", async () => {
+    const { event } = await body<{ event: { id: string } }>(await logEventFor(env, A));
+    await flush();
+    delivered = []; // the log itself buzzed B; this test is about the reaction it draws
+    setSystemTime(new Date(LATE_NIGHT));
+    await call(env, B, `/api/events/${event.id}/reaction`, { method: "PUT", body: JSON.stringify({ emoji: "💩" }) });
+    await flush();
+    expect(delivered).toEqual([]);
+    expect(raw(env).query("SELECT count(*) AS n FROM notifications WHERE slot = 'reaction_digest'").get())
+      .toEqual({ n: 1 });
+
+    setSystemTime(new Date(NEXT_MORNING));
+    await cron(env, "0 1 * * *");
+    expect(sentTo(A)).toBe(1);
   });
 });

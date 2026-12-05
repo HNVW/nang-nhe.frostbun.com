@@ -21,6 +21,8 @@ erDiagram
     COUPLE ||--o{ STREAK_SNAPSHOT : "chốt ngày"
     COUPLE ||--o{ WEEKLY_RECAP : "tổng kết"
     USER ||--o| NOTIFICATION_SETTING : "cấu hình"
+    USER ||--o{ NOTIFICATION_LOG : "nhận"
+    USER ||--o{ PUSH_SUBSCRIPTION : "bật trên thiết bị"
     USER ||--o{ INVITE : "gửi"
     ANALYTICS_EVENT
 ```
@@ -129,17 +131,51 @@ erDiagram
 
 ### 2.9 `NOTIFICATION_SETTING`
 
+Một dòng/người, giữ cả cấu hình nhắc nhở lẫn hai công tắc push theo từng loại.
+
 | Field | Kiểu | Default | Ghi chú |
 |---|---|---|---|
 | `user_id` | uuid PK | | |
-| `enabled` | boolean | true | |
+| `remind_enabled` | boolean | true | Nhắc theo khung giờ (F7) |
+| `react_enabled` | boolean | true | Báo khi người ấy thả reaction (UC-F4-03) |
+| `log_enabled` | boolean | true | Báo khi người ấy ghi log mới (UC-F7-04) |
 | `window_start` | time | 08:00 | Q21 |
 | `window_end` | time | 22:00 | |
 | `interval_hours` | smallint | 3 | |
 | `max_per_day` | smallint | 5 | |
-| `timezone` | text | `Asia/Ho_Chi_Minh` | |
+| `recap_compare` | boolean | true | Tắt riêng phần so sánh trong recap (Q37) |
 
-### 2.10 `ANALYTICS_EVENT`
+> Hai công tắc reaction và log độc lập với `remind_enabled`: tắt nhắc nhở vẫn nhận push từ người ấy, và
+> ngược lại. Cả hai đều mặc định bật để người dùng mới không bỏ lỡ vòng lặp cảm xúc.
+
+### 2.10 `NOTIFICATION_LOG`
+
+Chỉ ghi **đã đẩy gì**, để đếm hạn mức trong ngày và gộp digest. Không chứa nội dung log, không chứa tên.
+
+| Field | Kiểu | Ghi chú |
+|---|---|---|
+| `id` | uuid PK | |
+| `user_id` | uuid FK | Người **nhận** |
+| `slot` | text | `reaction`, `log`, `reminder` = đã gửi; `reaction_digest`, `log_digest` = đang giữ chờ digest |
+| `sent_at` | timestamptz | Lúc ghi nhận, không phải lúc người dùng mở |
+
+- Hạn mức tính trên `slot` của **cùng ngày VN**: tối đa 3 push trực tiếp/loại/ngày.
+- Dòng `*_digest` được xoá sau khi digest gửi thành công; nếu push lỗi thì giữ lại để lần cron sau thử tiếp.
+- Dòng cũ hơn 30 ngày bị purge cùng lúc với log đã xoá.
+
+### 2.11 `PUSH_SUBSCRIPTION`
+
+| Field | Kiểu | Ghi chú |
+|---|---|---|
+| `endpoint` | text PK | Một thiết bị/trình duyệt là một endpoint |
+| `user_id` | uuid FK | Người đã bật push trên thiết bị đó |
+| `p256dh`, `auth` | text | Khoá mã hoá của trình duyệt |
+| `created_at` | timestamptz | |
+
+- Một người có thể có nhiều dòng (nhiều thiết bị); mọi push gửi cho tất cả thiết bị đang đăng ký.
+- Endpoint trả 404/410 bị xoá ngay tại lúc gửi, không thử lại.
+
+### 2.12 `ANALYTICS_EVENT`
 
 | Field | Kiểu | Ghi chú |
 |---|---|---|

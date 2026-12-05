@@ -1307,6 +1307,11 @@ async function viewMe() {
         <span class="switch-track" aria-hidden="true"></span>
         <span>${esc(t("me.reactNotify"))}</span>
       </label>
+      <label class="switch">
+        <input type="checkbox" id="log-toggle" ${s.logEnabled ? "checked" : ""}>
+        <span class="switch-track" aria-hidden="true"></span>
+        <span>${esc(t("me.logNotify"))}</span>
+      </label>
     </div>
 
     <div class="settings-section">
@@ -1383,6 +1388,12 @@ async function viewMe() {
   $("#react-toggle").onchange = async (e) => {
     try {
       settings = await api("/api/settings", { method: "PATCH", body: JSON.stringify({ reactEnabled: e.target.checked }) });
+      toast(t("me.saved"));
+    } catch (err) { fail(err); }
+  };
+  $("#log-toggle").onchange = async (e) => {
+    try {
+      settings = await api("/api/settings", { method: "PATCH", body: JSON.stringify({ logEnabled: e.target.checked }) });
       toast(t("me.saved"));
     } catch (err) { fail(err); }
   };
