@@ -1022,18 +1022,23 @@ on("DELETE", "/api/push/subscribe", async ({ req, env, email }) => {
   return json({ deleted: meta.changes });
 });
 
-on("POST", "/api/push/test", async ({ env, email }) => {
+// A one-shot self-check of this browser: the body names the caller's own subscription, so the other devices
+// signed in to the same account stay quiet.
+on("POST", "/api/push/test", async ({ req, env, email }) => {
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) return error("push not configured", 409);
-  const sent = await sendPush(env, [email], t("push.title"), t("push.testBody"), "/");
-  return json({ sent });
+  const endpoint = asString((await readBody(req)).endpoint);
+  if (!endpoint) return error("endpoint required");
+  const sent = await sendPush(env, [email], t("push.title"), t("push.testBody"), "/", endpoint);
+  return json({ sent: sent > 0 });
 });
 
-async function sendPush(env: Env, to: string[], title: string, body: string, url: string): Promise<number> {
+// One subscription is one browser: `browser` narrows the send to the caller's own device, for the self-check.
+async function sendPush(env: Env, to: string[], title: string, body: string, url: string, browser?: string): Promise<number> {
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT || !to.length) return 0;
   const { results } = await env.DB.prepare(
-    `SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id IN (${to.map(() => "?").join(",")})`,
+    `SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id IN (${to.map(() => "?").join(",")})${browser ? " AND endpoint = ?" : ""}`,
   )
-    .bind(...to)
+    .bind(...to, ...(browser ? [browser] : []))
     .all<{ endpoint: string; p256dh: string; auth: string }>();
   const vapid = { subject: env.VAPID_SUBJECT, publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY };
   let sent = 0;

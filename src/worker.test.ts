@@ -653,6 +653,40 @@ async function logEventFor(env: Env, email: string, visibility = "shared") {
   return call(env, email, "/api/events", { method: "POST", body: JSON.stringify({ type: "stool", visibility, clientId }) });
 }
 
+describe("push self-check", () => {
+  let env: Env;
+  beforeEach(async () => {
+    setSystemTime(new Date(DAYTIME));
+    stubPush();
+    env = { ...makeEnv(), ...VAPID };
+    await pair(env);
+    await subscribe(env, A);
+    // Same account, second browser: the self-check must not reach it.
+    await call(env, A, "/api/push/subscribe", {
+      method: "POST",
+      body: JSON.stringify({ ...SUBSCRIPTION, endpoint: "https://push.test/a-laptop" }),
+    });
+  });
+  afterEach(() => { restoreFetch(); setSystemTime(); });
+
+  test("the self-check buzzes only the browser that asked", async () => {
+    const res = await call(env, A, "/api/push/test", { method: "POST", body: JSON.stringify({ endpoint: `https://push.test/${A}` }) });
+    expect(await body(res)).toEqual({ sent: true });
+    expect(delivered).toEqual([`https://push.test/${A}`]);
+  });
+
+  test("an unknown subscription is not a delivery", async () => {
+    const res = await call(env, A, "/api/push/test", { method: "POST", body: JSON.stringify({ endpoint: "https://push.test/elsewhere" }) });
+    expect(await body(res)).toEqual({ sent: false });
+    expect(delivered).toEqual([]);
+  });
+
+  test("the self-check needs the caller's subscription", async () => {
+    expect((await call(env, A, "/api/push/test", { method: "POST", body: "{}" })).status).toBe(400);
+    expect(delivered).toEqual([]);
+  });
+});
+
 describe("partner log notifications", () => {
   let env: Env;
   beforeEach(async () => {
