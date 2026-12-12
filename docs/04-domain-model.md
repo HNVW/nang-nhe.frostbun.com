@@ -183,7 +183,7 @@ Ghi **đã đẩy gì** và những lần đang giữ chờ digest. Không chứ
 | `user_id` | uuid null | null nếu chưa login |
 | `name` | text | Danh mục ở `10` |
 | `props` | jsonb | **Không chứa nội dung note/ghép định danh** |
-| `created_at` | timestamptz | |
+| `created_at` | timestamptz | Dòng cũ hơn 30 ngày bị purge cùng lúc với log đã xoá |
 
 ---
 
