@@ -1209,21 +1209,29 @@ const sendReminders = async (env: Env) => {
   const minutes = vnMinutesNow();
   const slotHour = Math.floor(minutes / 60);
   const hourStart = new Date(Date.parse(`${today}T${String(slotHour).padStart(2, "0")}:00:00+07:00`)).toISOString();
+  // The window is a `HH:MM` pair, so the hour's own `HH:MM` decides who is inside it before any of their rows
+  // leave D1. Both ends are zero-padded by the settings writer, which is what makes a text comparison an order.
+  const hhmm = `${String(slotHour).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   const { results } = await env.DB.prepare(
-    `SELECT s.* FROM settings s JOIN users u ON u.email = s.user_id
-     WHERE s.remind_enabled = 1 AND u.deleted_at IS NULL`,
-  ).all<{
-    user_id: string;
-    window_start: string;
-    window_end: string;
-    interval_hours: number;
-    max_per_day: number;
-  }>();
+    `SELECT s.user_id, s.window_start, s.window_end, s.interval_hours, s.max_per_day
+     FROM settings s JOIN users u ON u.email = s.user_id
+     WHERE s.remind_enabled = 1 AND u.deleted_at IS NULL
+       AND ? >= s.window_start AND ? < s.window_end`,
+  )
+    .bind(hhmm, hhmm)
+    .all<{
+      user_id: string;
+      window_start: string;
+      window_end: string;
+      interval_hours: number;
+      max_per_day: number;
+    }>();
   for (const s of results) {
     try {
+      // A window the settings writer let through is canonical `HH:MM`; anything else is skipped here, not in SQL.
       const start = parseHm(s.window_start);
       const end = parseHm(s.window_end);
-      if (start === null || end === null || minutes < start || minutes >= end) continue;
+      if (start === null || end === null) continue;
       // The hour must sit on this user's own grid: 08:00–22:00 every 3h is 08, 11, 14, 17, 20.
       if ((slotHour * 60 - start) % (s.interval_hours * 60) !== 0) continue;
       // One reminder per grid hour even if the cron fires twice.
@@ -1294,6 +1302,8 @@ const purge = async (env: Env) => {
     .run();
   await env.DB.prepare("DELETE FROM events WHERE deleted_at IS NOT NULL AND deleted_at < ?").bind(cutoff).run();
   await env.DB.prepare("DELETE FROM notifications WHERE sent_at < ?").bind(cutoff).run();
+  // Analytics keeps the same window as every other row: it is the one table nothing else prunes.
+  await env.DB.prepare("DELETE FROM analytics_events WHERE created_at < ?").bind(cutoff).run();
   const { results: gone } = await env.DB.prepare("SELECT email FROM users WHERE deleted_at IS NOT NULL AND deleted_at < ?")
     .bind(cutoff)
     .all<{ email: string }>();
@@ -1320,11 +1330,15 @@ export default {
     if (!email) return error("unauthenticated", 401);
     // A deleted identity stays out even after its row is purged; only /api/me may report the state.
     if (url.pathname !== "/api/me") {
-      const gone = await env.DB.prepare("SELECT 1 AS x FROM deleted_identities WHERE email = ?").bind(email).first();
-      if (gone) return error("account deleted", 403);
-      const user = await env.DB.prepare("SELECT deleted_at FROM users WHERE email = ?").bind(email)
-        .first<{ deleted_at: string | null }>();
-      if (user?.deleted_at) return error("account deleted", 403);
+      // The tombstone outlives the row it came from, so both are asked in one statement: one round trip, two
+      // rows, and a missing row is as final as a deleted one.
+      const gate = await env.DB.prepare(
+        `SELECT (SELECT deleted_at FROM deleted_identities WHERE email = ?) AS tombstone,
+                (SELECT deleted_at FROM users WHERE email = ?) AS account`,
+      )
+        .bind(email, email)
+        .first<{ tombstone: string | null; account: string | null }>();
+      if (gate?.tombstone || gate?.account) return error("account deleted", 403);
     }
     for (const r of routes) {
       if (r.method !== req.method) continue;
