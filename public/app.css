@@ -350,12 +350,17 @@ nav.top {
 .streak-number svg { color: var(--accent); }
 .streak-unit { color: var(--muted); }
 .streak-state { font-weight: 600; }
-.dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--sp-2); margin-top: var(--sp-3); }
-.dot-wrap { display: grid; justify-items: center; gap: var(--sp-1); }
+.dots {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(4px, 2cqi, var(--sp-2)); margin-top: var(--sp-3);
+  container-type: inline-size;
+}
+.dot-wrap { display: grid; justify-items: center; gap: var(--sp-1); min-width: 0; }
 .dot {
   width: 100%; max-width: 44px; aspect-ratio: 1; border-radius: 50%;
   border: 1px solid var(--rule-strong); background: var(--sunken);
-  display: grid; place-items: center; font-size: var(--text-xs); color: var(--muted);
+  display: grid; place-items: center; color: var(--muted);
+  /* The date has to stay inside a circle capped at 44px, so size it from the strip, not the root font. */
+  font-size: clamp(9px, 3cqi, var(--text-xs));
   font-variant-numeric: tabular-nums;
 }
 .dot[data-state="both"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
